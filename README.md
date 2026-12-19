@@ -4,7 +4,7 @@ A modern, offline-ready **Stock & Inventory Management System** built with pure 
 
 ## Live Website
 
-> **Live Demo:** _Pending GitHub repository URL — once pushed to GitHub and GitHub Pages is enabled, your live site URL (`https://<your-username>.github.io/<repo-name>/`) will be updated here._
+**Live Site:** https://meetparmar05.github.io/Stock-Inventory-Management-System/
 
 ## Key Features
 
