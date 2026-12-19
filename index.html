@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4361ee">
+    <meta name="description"
+        content="Offline-ready Stock Management System with analytics, exports, barcode scanning, and multi-language support.">
+    <title>Stock Management</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Albert+Sans:ital,wght@0,100..900;1,100..900&family=Baloo+Bhai+2:wght@400..800&family=Darker+Grotesque:wght@300..900&family=Hind+Vadodara:wght@300;400;500;600;700&family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Sarala:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>Stock Manager</h2>
+            <button class="close-sidebar" id="closeSidebar" aria-label="Close sidebar">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="sidebar-content">
+            <!-- Search Bar -->
+            <div class="sidebar-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Search reports...">
+            </div>
+
+            <h3 class="sidebar-title"><i class="fas fa-history"></i> <span id="savedReportsTitle">Saved Reports</span>
+            </h3>
+            <ul class="report-list" id="reportList">
+                <!-- Saved reports will be added here -->
+            </ul>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content" id="mainContent">
+        <div class="container">
+            <div class="header">
+                <div class="header-title">
+                    <i class="fas fa-boxes fa-2x" style="color: var(--primary);"></i>
+                    <div>
+                        <h1 id="appTitle">Stock Management</h1>
+                        <span class="viewing-badge" id="viewingBadge" style="display: none;">
+                            <i class="fas fa-file-alt"></i> <span id="viewingReportName"></span>
+                        </span>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button id="backButton" class="back-button">
+                        <i class="fas fa-arrow-left"></i> <span id="backButtonText">Back to New Entry</span>
+                    </button>
+                    <button id="historyBtn" class="icon-btn tooltip-bottom" title="Stock Movement History">
+                        <i class="fas fa-clock-rotate-left"></i>
+                    </button>
+                    <button id="backupBtn" class="icon-btn tooltip-bottom" title="Backup & Restore">
+                        <i class="fas fa-database"></i>
+                    </button>
+                    <button id="mobileMenuToggle" class="mobile-menu-toggle" title="Saved Reports">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <button id="themeToggle" class="theme-toggle" title="Toggle theme">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="shop-settings">
+                <div class="input-group">
+                    <label for="shopName" id="labelShopName"><i class="fas fa-store"></i> Shop Name</label>
+                    <input type="text" id="shopName" class="input-control" placeholder="Your Shop Name">
+                </div>
+                <div class="input-group">
+                    <label for="language" id="labelLanguage"><i class="fas fa-language"></i> Language</label>
+                    <select id="language" class="input-control" onchange="changeLanguage()">
+                        <option value="en">English</option>
+                        <option value="gu">ગુજરાતી</option>
+                        <option value="hi">हिन्दी</option>
+                    </select>
+                </div>
+                <div class="input-group input-group-sm">
+                    <label for="currencySelect" id="labelCurrency"><i class="fas fa-coins"></i> Currency</label>
+                    <select id="currencySelect" class="input-control">
+                        <option value="₹">₹ (INR)</option>
+                        <option value="$">$ (USD)</option>
+                        <option value="€">€ (EUR)</option>
+                        <option value="£">£ (GBP)</option>
+                        <option value="AED">AED</option>
+                    </select>
+                </div>
+                <div class="input-group input-group-xs">
+                    <label for="taxRate" id="labelTaxRate"><i class="fas fa-percent"></i> Tax / GST (%)</label>
+                    <input type="number" id="taxRate" class="input-control" min="0" max="100" step="0.1" value="0"
+                        placeholder="0">
+                </div>
+                <div class="input-group input-group-xs">
+                    <label for="discountRate" id="labelDiscountRate"><i class="fas fa-tags"></i> Discount (%)</label>
+                    <input type="number" id="discountRate" class="input-control" min="0" max="100" step="0.1" value="0"
+                        placeholder="0">
+                </div>
+            </div>
+
+            <!-- Summary KPI Cards -->
+            <div class="kpi-grid fade-in" id="kpiGrid">
+                <div class="kpi-card kpi-primary">
+                    <div class="kpi-icon"><i class="fas fa-boxes-stacked"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiProductsLabel">Total Products</span>
+                        <strong class="kpi-value" id="kpiProducts">0</strong>
+                    </div>
+                </div>
+                <div class="kpi-card kpi-info" style="flex-direction: row;">
+                    <div class="kpi-icon"><i class="fas fa-cubes"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiUnitsLabel">Total Quantity</span>
+                        <strong class="kpi-value" id="kpiUnits">0</strong>
+                    </div>
+                </div>
+                <div class="kpi-card kpi-success">
+                    <div class="kpi-icon"><i class="fas fa-wallet"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiValueLabel">Total Stock Value</span>
+                        <strong class="kpi-value" id="kpiValue">₹0.00</strong>
+                    </div>
+                </div>
+                <div class="kpi-card kpi-warning" id="kpiLowStockCard">
+                    <div class="kpi-icon"><i class="fas fa-triangle-exclamation"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiLowStockLabel">Low / Out Stock</span>
+                        <strong class="kpi-value" id="kpiLowStock">0</strong>
+                    </div>
+                </div>
+                <div class="kpi-card kpi-secondary">
+                    <div class="kpi-icon"><i class="fas fa-tags"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiCategoriesLabel">Categories</span>
+                        <strong class="kpi-value" id="kpiCategories">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Analytics Breakdown -->
+            <div class="card fade-in analytics-card" id="analyticsCard">
+                <div class="card-header-row">
+                    <h2 class="card-title" style="margin-bottom: 0;">
+                        <i class="fas fa-chart-pie"></i> <span id="analyticsTitle">Category Breakdown</span>
+                    </h2>
+                    <button type="button" class="btn btn-sm btn-outline" id="toggleAnalyticsBtn">
+                        <i class="fas fa-chevron-up"></i>
+                    </button>
+                </div>
+                <div class="analytics-body" id="analyticsBody">
+                    <div id="categoryBreakdownList" class="category-breakdown-list">
+                        <p class="muted-text">Add stock items to see category analytics.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card fade-in add-stock-card">
+                <h2 class="card-title"><i class="fas fa-plus-circle"></i> <span id="addStockTitle">Add New Stock</span>
+                </h2>
+
+                <!-- Category Quick Add Section -->
+                <div class="category-select-container">
+                    <div class="category-select-header">
+                        <div class="category-select-title">
+                            <i class="fas fa-tag"></i> <span id="labelCategorySection">Category Selection</span>
+                        </div>
+                        <button type="button" id="manageCategoriesBtn" class="btn btn-sm btn-outline">
+                            <i class="fas fa-sliders-h"></i> <span id="btnManageCategories">Manage Categories</span>
+                        </button>
+                    </div>
+                    <div class="category-quick-add">
+                        <input type="text" id="quickAddCategory" class="input-control" placeholder="Add New Category">
+                        <button type="button" id="quickAddCategoryBtn" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Add
+                        </button>
+                    </div>
+                </div>
+
+                <form id="stockForm" class="stock-form">
+                    <div class="stock-form-row">
+                        <div class="input-group">
+                            <label for="categorySelect" id="labelCategory"><i class="fas fa-tag"></i> Category</label>
+                            <select id="categorySelect" class="input-control" required>
+                                <option value="">Select Category</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="productName" id="labelProduct"><i class="fas fa-box"></i> Product Name</label>
+                            <input type="text" id="productName" class="input-control" placeholder="Product Name"
+                                required>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="quantity" id="labelQuantity"><i class="fas fa-cubes"></i> Quantity</label>
+                            <input type="number" id="quantity" class="input-control" placeholder="Quantity" min="0"
+                                required>
+                        </div>
+                        <div class="input-group input-group-xs">
+                            <label for="unitSelect" id="labelUnit"><i class="fas fa-balance-scale"></i> Unit</label>
+                            <select id="unitSelect" class="input-control">
+                                <option value="pcs">pcs</option>
+                                <option value="kg">kg</option>
+                                <option value="g">g</option>
+                                <option value="ltr">ltr</option>
+                                <option value="ml">ml</option>
+                                <option value="box">box</option>
+                                <option value="pack">pack</option>
+                                <option value="dozen">dozen</option>
+                            </select>
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="price" id="labelPrice"><i class="fas fa-rupee-sign"></i> Price</label>
+                            <input type="number" id="price" class="input-control" placeholder="Price" min="0"
+                                step="0.01" required>
+                        </div>
+                    </div>
+
+                    <div class="stock-form-actions">
+                        <button type="button" class="btn btn-sm btn-outline" id="toggleExtraFieldsBtn">
+                            <i class="fas fa-sliders"></i> <span id="btnMoreDetails">More Details (SKU, Alert,
+                                Supplier)</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline" id="scanBarcodeBtn">
+                            <i class="fas fa-barcode"></i> <span id="btnScanBarcode">Scan Barcode</span>
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="addStockBtn" style="margin-left: auto;">
+                            <i class="fas fa-plus"></i> Add Stock
+                        </button>
+                    </div>
+
+                    <div class="extra-fields-panel" id="extraFieldsPanel" style="display: none;">
+                        <div class="input-group input-group-sm">
+                            <label for="productSku" id="labelSku"><i class="fas fa-barcode"></i> SKU / Barcode</label>
+                            <input type="text" id="productSku" class="input-control"
+                                placeholder="Optional SKU / Barcode">
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="minStock" id="labelMinStock"><i class="fas fa-bell"></i> Low Stock Alert</label>
+                            <input type="number" id="minStock" class="input-control" min="0" placeholder="e.g. 5">
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="supplierName" id="labelSupplier"><i class="fas fa-truck"></i> Supplier</label>
+                            <input type="text" id="supplierName" class="input-control" placeholder="Supplier Name">
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="expiryDate" id="labelExpiry"><i class="fas fa-calendar-alt"></i> Expiry
+                                Date</label>
+                            <input type="date" id="expiryDate" class="input-control">
+                        </div>
+                        <div class="input-group">
+                            <label for="productNotes" id="labelNotes"><i class="fas fa-sticky-note"></i> Notes</label>
+                            <input type="text" id="productNotes" class="input-control" placeholder="Optional notes">
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card fade-in stock-list-card">
+                <div class="card-header-row">
+                    <h2 class="card-title" style="margin-bottom: 0;"><i class="fas fa-list"></i> <span
+                            id="stockListTitle">Stock List</span></h2>
+                    <div class="list-header-actions">
+                        <button type="button" id="clearStockBtn" class="btn btn-sm btn-outline-danger"
+                            title="Clear all current items">
+                            <i class="fas fa-trash"></i> <span id="btnClearList">Clear List</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table Filter & Search Toolbar -->
+                <div class="table-toolbar" id="tableToolbar">
+                    <div class="toolbar-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="tableSearchInput" class="input-control"
+                            placeholder="Search product, SKU, supplier...">
+                    </div>
+                    <select id="filterCategory" class="input-control toolbar-select">
+                        <option value="">All Categories</option>
+                    </select>
+                    <select id="filterStatus" class="input-control toolbar-select">
+                        <option value="all">All Stock Status</option>
+                        <option value="in">In Stock</option>
+                        <option value="low">Low Stock</option>
+                        <option value="out">Out of Stock</option>
+                    </select>
+                </div>
+
+                <div class="table-responsive">
+                    <div class="print-header">
+                        <h2 id="printShopName">Shop Name</h2>
+                        <p id="printSubtitle">Stock Inventory Report</p>
+                        <p id="printDate"></p>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width: 55px;">#</th>
+                                <th class="sortable" data-sort="category" id="thCategory">Category <i
+                                        class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable" data-sort="productName" id="thProduct">Product Name <i
+                                        class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable" data-sort="quantity" id="thQuantity">Quantity <i
+                                        class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable" data-sort="price" id="thPrice">Price <i
+                                        class="fas fa-sort sort-icon"></i></th>
+                                <th class="sortable" data-sort="total" id="thTotal">Total <i
+                                        class="fas fa-sort sort-icon"></i></th>
+                                <th id="thActions" style="width: 110px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockTable"></tbody>
+                        <tfoot id="stockTableFoot" style="display: none;"></tfoot>
+                    </table>
+
+                    <div id="emptyState" class="empty-state">
+                        <i class="fas fa-box-open"></i>
+                        <p>No stock items added yet</p>
+                    </div>
+
+                    <div class="print-footer">
+                        <p>Generated by Stock Management System</p>
+                        <p id="printFooterDate"></p>
+                        <p>© 2026 All rights reserved</p>
+                    </div>
+                </div>
+
+                <div class="export-options">
+                    <button type="button" onclick="exportToExcel()" class="btn btn-success">
+                        <i class="fas fa-file-excel"></i> <span id="btnExcel">Export to Excel</span>
+                    </button>
+                    <button type="button" id="importExcelBtn" class="btn btn-warning">
+                        <i class="fas fa-file-import"></i> <span id="btnImportExcel">Import Excel/CSV</span>
+                    </button>
+                    <input type="file" id="importExcelInput" accept=".xlsx,.xls,.csv" style="display: none;">
+                    <button type="button" onclick="printReport()" class="btn btn-primary">
+                        <i class="fas fa-print"></i> <span id="btnPrint">Print Report</span>
+                    </button>
+                    <button type="button" onclick="togglePdfOptions()" class="btn btn-danger">
+                        <i class="fas fa-file-pdf"></i> <span id="btnPDF">Export to PDF</span>
+                    </button>
+                    <button type="button" onclick="saveReport()" class="btn btn-info">
+                        <i class="fas fa-save"></i> <span id="btnSave">Save Report</span>
+                    </button>
+                    <button type="button" id="updateReportBtn" class="btn btn-secondary" style="display: none;">
+                        <i class="fas fa-sync-alt"></i> <span id="btnUpdateReport">Update Report</span>
+                    </button>
+                </div>
+
+                <!-- PDF Export Options -->
+                <div id="pdfOptions" class="pdf-options" style="display: none;">
+                    <div class="pdf-options-header">
+                        <h3 class="pdf-options-title"><i class="fas fa-cog"></i> PDF Export Options</h3>
+                        <button type="button" onclick="togglePdfOptions()" class="btn btn-sm">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="pdf-options-content">
+                        <div class="pdf-option-group">
+                            <label for="pdfPageSize"><i class="fas fa-file-alt"></i> Page Size</label>
+                            <select id="pdfPageSize" class="input-control">
+                                <option value="a4">A4</option>
+                                <option value="letter">Letter</option>
+                                <option value="legal">Legal</option>
+                            </select>
+                        </div>
+                        <div class="pdf-option-group">
+                            <label for="pdfOrientation"><i class="fas fa-arrows-alt-h"></i> Orientation</label>
+                            <select id="pdfOrientation" class="input-control">
+                                <option value="portrait">Portrait</option>
+                                <option value="landscape">Landscape</option>
+                            </select>
+                        </div>
+                        <div class="pdf-option-group">
+                            <label for="pdfColorScheme"><i class="fas fa-palette"></i> Color Scheme</label>
+                            <select id="pdfColorScheme" class="input-control">
+                                <option value="default">Default</option>
+                                <option value="professional">Professional</option>
+                                <option value="colorful">Colorful</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pdf-options-actions">
+                        <button type="button" onclick="exportToPDF()" class="btn btn-danger">
+                            <i class="fas fa-download"></i> <span id="btnExportPDF">Generate PDF</span>
+                        </button>
+                        <button type="button" onclick="printReport()" class="btn btn-outline"
+                            title="Use browser Print -> Save as PDF for full Gujarati/Hindi Unicode script support">
+                            <i class="fas fa-language"></i> <span id="btnUnicodePdf">Unicode Print / PDF</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="footer">
+                <p>Made with <i class="fas fa-heart"></i> by Meet Parmar | © 2026 Stock Management System. All rights
+                    reserved.</p>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Save Report Modal -->
+    <div class="modal-overlay" id="saveReportModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-save"></i> <span id="modalSaveReportTitle">Save Report</span>
+                </h3>
+                <button class="modal-close" id="closeReportModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="reportName"><i class="fas fa-file-alt"></i> <span id="labelReportName">Report
+                            Name</span></label>
+                    <input type="text" id="reportName" class="input-control" placeholder="Enter report name">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmSaveReport">Save</button>
+                <button class="btn" id="cancelSaveReport">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Item Modal -->
+    <div class="modal-overlay" id="editItemModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-edit"></i> <span id="modalEditItemTitle">Edit Item</span></h3>
+                <button class="modal-close" id="closeEditModal">&times;</button>
+            </div>
+            <div class="modal-body modal-grid">
+                <div class="input-group">
+                    <label for="editCategory"><i class="fas fa-tag"></i> Category</label>
+                    <select id="editCategory" class="input-control" required>
+                        <!-- Categories will be added here -->
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="editProductName"><i class="fas fa-box"></i> Product Name</label>
+                    <input type="text" id="editProductName" class="input-control" required>
+                </div>
+                <div class="input-group">
+                    <label for="editQuantity"><i class="fas fa-cubes"></i> Quantity</label>
+                    <input type="number" id="editQuantity" class="input-control" min="0" required>
+                </div>
+                <div class="input-group">
+                    <label for="editUnit"><i class="fas fa-balance-scale"></i> Unit</label>
+                    <select id="editUnit" class="input-control">
+                        <option value="pcs">pcs</option>
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="ltr">ltr</option>
+                        <option value="ml">ml</option>
+                        <option value="box">box</option>
+                        <option value="pack">pack</option>
+                        <option value="dozen">dozen</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="editPrice"><i class="fas fa-rupee-sign"></i> Price</label>
+                    <input type="number" id="editPrice" class="input-control" min="0" step="0.01" required>
+                </div>
+                <div class="input-group">
+                    <label for="editMinStock"><i class="fas fa-bell"></i> Low Stock Alert</label>
+                    <input type="number" id="editMinStock" class="input-control" min="0" placeholder="Optional">
+                </div>
+                <div class="input-group">
+                    <label for="editSku"><i class="fas fa-barcode"></i> SKU / Barcode</label>
+                    <input type="text" id="editSku" class="input-control" placeholder="Optional">
+                </div>
+                <div class="input-group">
+                    <label for="editSupplier"><i class="fas fa-truck"></i> Supplier</label>
+                    <input type="text" id="editSupplier" class="input-control" placeholder="Optional">
+                </div>
+                <div class="input-group">
+                    <label for="editExpiry"><i class="fas fa-calendar-alt"></i> Expiry Date</label>
+                    <input type="date" id="editExpiry" class="input-control">
+                </div>
+                <div class="input-group">
+                    <label for="editNotes"><i class="fas fa-sticky-note"></i> Notes</label>
+                    <input type="text" id="editNotes" class="input-control" placeholder="Optional">
+                </div>
+                <input type="hidden" id="editItemId">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmEdit">Update</button>
+                <button class="btn" id="cancelEdit">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manage Categories Modal -->
+    <div class="modal-overlay" id="manageCategoriesModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-tags"></i> <span id="modalCategoriesTitle">Manage
+                        Categories</span></h3>
+                <button class="modal-close" id="closeCategoriesModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="categoryManageList" class="category-manage-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="doneCategoriesModal">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Backup & Restore Modal -->
+    <div class="modal-overlay" id="backupModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-database"></i> <span id="modalBackupTitle">Backup &
+                        Restore</span></h3>
+                <button class="modal-close" id="closeBackupModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="muted-text" style="margin-bottom: 15px;" id="backupDesc">
+                    Export all stock items, categories, saved reports, settings, and activity logs as a JSON backup
+                    file, or restore from a previous backup.
+                </p>
+                <div class="backup-actions">
+                    <button type="button" class="btn btn-primary" id="exportJsonBackupBtn">
+                        <i class="fas fa-download"></i> <span id="btnExportJson">Download Full Backup (.json)</span>
+                    </button>
+                    <div class="restore-box">
+                        <label for="restoreModeSelect"
+                            style="font-weight: 500; display:block; margin-bottom: 8px;">Restore Mode</label>
+                        <select id="restoreModeSelect" class="input-control" style="margin-bottom: 10px;">
+                            <option value="merge">Merge with existing data</option>
+                            <option value="replace">Replace all existing data</option>
+                        </select>
+                        <button type="button" class="btn btn-success" id="importJsonBackupBtn" style="width: 100%;">
+                            <i class="fas fa-upload"></i> <span id="btnImportJson">Restore from Backup (.json)</span>
+                        </button>
+                        <input type="file" id="importJsonBackupInput" accept=".json" style="display: none;">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="closeBackupFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock History / Audit Log Modal -->
+    <div class="modal-overlay" id="historyModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-clock-rotate-left"></i> <span id="modalHistoryTitle">Stock
+                        Movement History</span></h3>
+                <button class="modal-close" id="closeHistoryModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="historyList" class="history-list"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="clearHistoryBtn"><i class="fas fa-trash"></i> Clear Log</button>
+                <button class="btn" id="closeHistoryFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barcode Scanner Modal -->
+    <div class="modal-overlay" id="barcodeModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-barcode"></i> <span id="modalBarcodeTitle">Scan Barcode /
+                        QR</span></h3>
+                <button class="modal-close" id="closeBarcodeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="barcodeReader" class="barcode-reader"></div>
+                <p id="barcodeStatus" class="muted-text" style="margin-top: 10px; text-align: center;"></p>
+                <div class="input-group" style="margin-top: 15px;">
+                    <label for="manualBarcodeInput">Or enter / scan with USB scanner:</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="manualBarcodeInput" class="input-control"
+                            placeholder="Scan or type barcode...">
+                        <button type="button" class="btn btn-primary" id="applyManualBarcodeBtn">Apply</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="cancelBarcodeBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Dialog Modal -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-circle-question"></i> <span id="confirmModalTitle">Confirm
+                        Action</span></h3>
+                <button class="modal-close" id="closeConfirmModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmModalMessage">Are you sure?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="confirmModalYes">Confirm</button>
+                <button class="btn" id="confirmModalNo">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

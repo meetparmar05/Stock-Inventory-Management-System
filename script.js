@@ -1,0 +1,2030 @@
+// Global variables
+let stockItems = [];
+let categories = [];
+let reports = [];
+let stockHistory = [];
+let currentLanguage = 'en';
+let currentCurrency = '₹';
+let taxRate = 0;
+let discountRate = 0;
+let editingItemId = null;
+let isViewingReport = false;
+let currentReportId = null;
+let sortConfig = { key: null, direction: 'asc' };
+let confirmCallback = null;
+let html5QrCodeInstance = null;
+let isScannerRunning = false;
+
+// DOM Elements
+const sidebar = document.getElementById('sidebar');
+const sidebarOverlay = document.getElementById('sidebarOverlay');
+const mainContent = document.getElementById('mainContent');
+const closeSidebarBtn = document.getElementById('closeSidebar');
+const mobileMenuToggle = document.getElementById('mobileMenuToggle');
+const themeToggle = document.getElementById('themeToggle');
+const htmlElement = document.documentElement;
+const shopNameInput = document.getElementById('shopName');
+const currencySelect = document.getElementById('currencySelect');
+const taxRateInput = document.getElementById('taxRate');
+const discountRateInput = document.getElementById('discountRate');
+const categorySelect = document.getElementById('categorySelect');
+const quickAddCategoryInput = document.getElementById('quickAddCategory');
+const quickAddCategoryBtn = document.getElementById('quickAddCategoryBtn');
+const stockForm = document.getElementById('stockForm');
+const stockTable = document.getElementById('stockTable');
+const stockTableFoot = document.getElementById('stockTableFoot');
+const emptyState = document.getElementById('emptyState');
+const reportList = document.getElementById('reportList');
+const saveReportModal = document.getElementById('saveReportModal');
+const editItemModal = document.getElementById('editItemModal');
+const editCategory = document.getElementById('editCategory');
+const pdfOptions = document.getElementById('pdfOptions');
+const backButton = document.getElementById('backButton');
+const searchInput = document.getElementById('searchInput');
+const tableSearchInput = document.getElementById('tableSearchInput');
+const filterCategory = document.getElementById('filterCategory');
+const filterStatus = document.getElementById('filterStatus');
+const updateReportBtn = document.getElementById('updateReportBtn');
+const viewingBadge = document.getElementById('viewingBadge');
+const viewingReportName = document.getElementById('viewingReportName');
+const extraFieldsPanel = document.getElementById('extraFieldsPanel');
+const toggleExtraFieldsBtn = document.getElementById('toggleExtraFieldsBtn');
+const analyticsBody = document.getElementById('analyticsBody');
+const toggleAnalyticsBtn = document.getElementById('toggleAnalyticsBtn');
+const toastContainer = document.getElementById('toastContainer');
+
+// Translations
+const translations = {
+    en: {
+        appTitle: "Stock Management",
+        shopName: "Shop Name",
+        shopNamePlaceholder: "Your Shop Name",
+        language: "Language",
+        currency: "Currency",
+        taxRate: "Tax / GST (%)",
+        discountRate: "Discount (%)",
+        addNewStock: "Add New Stock",
+        category: "Category",
+        categorySection: "Category Selection",
+        manageCategories: "Manage Categories",
+        productName: "Product Name",
+        quantity: "Quantity",
+        unit: "Unit",
+        price: "Price",
+        total: "Total",
+        addStock: "Add Stock",
+        moreDetails: "More Details (SKU, Alert, Supplier)",
+        scanBarcode: "Scan Barcode",
+        stockList: "Stock List",
+        clearList: "Clear List",
+        actions: "Actions",
+        exportToExcel: "Export to Excel",
+        importExcel: "Import Excel/CSV",
+        printReport: "Print Report",
+        exportToPDF: "Export to PDF",
+        saveReport: "Save Report",
+        updateReport: "Update Report",
+        edit: "Edit",
+        delete: "Delete",
+        duplicate: "Duplicate",
+        view: "View",
+        noItems: "No stock items added yet",
+        noMatches: "No matching items found for current filters",
+        confirmDelete: "Are you sure you want to delete this item?",
+        confirmDeleteReport: "Are you sure you want to delete this report?",
+        confirmClearList: "Are you sure you want to clear all stock items from the current list?",
+        selectCategory: "Select Category",
+        allCategories: "All Categories",
+        allStatus: "All Stock Status",
+        inStock: "In Stock",
+        lowStock: "Low Stock",
+        outOfStock: "Out of Stock",
+        newCategory: "Add New Category",
+        savedReports: "Saved Reports",
+        reportName: "Report Name",
+        cancel: "Cancel",
+        save: "Save",
+        update: "Update",
+        editItem: "Edit Item",
+        generatePDF: "Generate PDF",
+        unicodePdf: "Unicode Print / PDF",
+        backToNewEntry: "Back to New Entry",
+        quickAdd: "Add",
+        searchReports: "Search reports...",
+        searchProducts: "Search product, SKU, supplier...",
+        kpiProducts: "Total Products",
+        kpiUnits: "Total Quantity",
+        kpiValue: "Total Stock Value",
+        kpiLowStock: "Low / Out Stock",
+        kpiCategories: "Categories",
+        analyticsTitle: "Category Breakdown",
+        subtotal: "Subtotal",
+        discount: "Discount",
+        tax: "Tax / GST",
+        grandTotal: "Grand Total"
+    },
+    gu: {
+        appTitle: "સ્ટોક મેનેજમેન્ટ",
+        shopName: "દુકાનનું નામ",
+        shopNamePlaceholder: "તમારી દુકાનનું નામ",
+        language: "ભાષા",
+        currency: "ચલણ",
+        taxRate: "ટેક્સ / GST (%)",
+        discountRate: "ડિસ્કાઉન્ટ (%)",
+        addNewStock: "નવો સ્ટોક ઉમેરો",
+        category: "વર્ગ/Category",
+        categorySection: "વર્ગ પસંદગી",
+        manageCategories: "વર્ગો સંચાલિત કરો",
+        productName: "ઉત્પાદન નામ/Product Name",
+        quantity: "જથ્થો/Quantity",
+        unit: "એકમ",
+        price: "કિંમત/Price",
+        total: "કુલ/Total",
+        addStock: "સ્ટોક ઉમેરો",
+        moreDetails: "વધુ વિગતો (SKU, એલર્ટ, સપ્લાયર)",
+        scanBarcode: "બારકોડ સ્કેન કરો",
+        stockList: "સ્ટોક યાદી",
+        clearList: "યાદી સાફ કરો",
+        actions: "ક્રિયાઓ",
+        exportToExcel: "એક્સેલમાં નિકાસ કરો",
+        importExcel: "Excel/CSV આયાત કરો",
+        printReport: "અહેવાલ છાપો",
+        exportToPDF: "PDF માં નિકાસ કરો",
+        saveReport: "અહેવાલ સાચવો",
+        updateReport: "અહેવાલ અપડેટ કરો",
+        edit: "સંપાદિત કરો",
+        delete: "કાઢી નાખો",
+        duplicate: "નકલ બનાવો",
+        view: "જુઓ",
+        noItems: "હજી સુધી કોઈ સ્ટોક આઇટમ ઉમેરવામાં આવ્યા નથી",
+        noMatches: "વર્તમાન ફિલ્ટર મુજબ કોઈ આઇટમ મળી નથી",
+        confirmDelete: "શું તમે ખરેખર આ આઇટમ કાઢી નાખવા માંગો છો?",
+        confirmDeleteReport: "શું તમે ખરેખર આ અહેવાલ કાઢી નાખવા માંગો છો?",
+        confirmClearList: "શું તમે ખરેખર વર્તમાન યાદીમાંથી બધા સ્ટોક આઇટમ સાફ કરવા માંગો છો?",
+        selectCategory: "વર્ગ પસંદ કરો",
+        allCategories: "બધા વર્ગો",
+        allStatus: "બધી સ્ટોક સ્થિતિ",
+        inStock: "સ્ટોકમાં છે",
+        lowStock: "ઓછો સ્ટોક",
+        outOfStock: "સ્ટોક સમાપ્ત",
+        newCategory: "નવો વર્ગ ઉમેરો",
+        savedReports: "સાચવેલા અહેવાલો",
+        reportName: "અહેવાલ નામ",
+        cancel: "રદ કરો",
+        save: "સાચવો",
+        update: "અપડેટ કરો",
+        editItem: "આઇટમ સંપાદિત કરો",
+        generatePDF: "PDF બનાવો",
+        unicodePdf: "યુનિકોડ પ્રિન્ટ / PDF",
+        backToNewEntry: "નવી એન્ટ્રી પર પાછા જાઓ",
+        quickAdd: "ઉમેરો",
+        searchReports: "અહેવાલો શોધો...",
+        searchProducts: "ઉત્પાદન, SKU, સપ્લાયર શોધો...",
+        kpiProducts: "કુલ ઉત્પાદનો",
+        kpiUnits: "કુલ જથ્થો",
+        kpiValue: "કુલ સ્ટોક મૂલ્ય",
+        kpiLowStock: "ઓછો / ખાલી સ્ટોક",
+        kpiCategories: "વર્ગો",
+        analyticsTitle: "વર્ગ મુજબ વિગત",
+        subtotal: "પેટા કુલ",
+        discount: "ડિસ્કાઉન્ટ",
+        tax: "ટેક્સ / GST",
+        grandTotal: "કુલ રકમ"
+    },
+    hi: {
+        appTitle: "स्टॉक प्रबंधन",
+        shopName: "दुकान का नाम",
+        shopNamePlaceholder: "आपकी दुकान का नाम",
+        language: "भाषा",
+        currency: "मुद्रा",
+        taxRate: "टैक्स / GST (%)",
+        discountRate: "छूट (%)",
+        addNewStock: "नया स्टॉक जोड़ें",
+        category: "श्रेणी/Category",
+        categorySection: "श्रेणी चयन",
+        manageCategories: "श्रेणियां प्रबंधित करें",
+        productName: "उत्पाद का नाम/Product Name",
+        quantity: "मात्रा/Quantity",
+        unit: "इकाई",
+        price: "मूल्य/Price",
+        total: "कुल/Total",
+        addStock: "स्टॉक जोड़ें",
+        moreDetails: "अधिक विवरण (SKU, अलर्ट, सप्लायर)",
+        scanBarcode: "बारकोड स्कैन करें",
+        stockList: "स्टॉक सूची",
+        clearList: "सूची साफ़ करें",
+        actions: "कार्रवाई",
+        exportToExcel: "एक्सेल में निर्यात करें",
+        importExcel: "Excel/CSV आयात करें",
+        printReport: "रिपोर्ट प्रिंट करें",
+        exportToPDF: "PDF में निर्यात करें",
+        saveReport: "रिपोर्ट सहेजें",
+        updateReport: "रिपोर्ट अपडेट करें",
+        edit: "संपादित करें",
+        delete: "हटाएं",
+        duplicate: "डुप्लिकेट",
+        view: "देखें",
+        noItems: "अभी तक कोई स्टॉक आइटम नहीं जोड़ा गया है",
+        noMatches: "वर्तमान फ़िल्टर के लिए कोई मिलान आइटम नहीं मिला",
+        confirmDelete: "क्या आप वाकई इस आइटम को हटाना चाहते हैं?",
+        confirmDeleteReport: "क्या आप वाकई इस रिपोर्ट को हटाना चाहते हैं?",
+        confirmClearList: "क्या आप वाकई वर्तमान सूची से सभी स्टॉक आइटम हटाना चाहते हैं?",
+        selectCategory: "श्रेणी चुनें",
+        allCategories: "सभी श्रेणियां",
+        allStatus: "सभी स्टॉक स्थिति",
+        inStock: "स्टॉक में है",
+        lowStock: "कम स्टॉक",
+        outOfStock: "स्टॉक समाप्त",
+        newCategory: "नई श्रेणी जोड़ें",
+        savedReports: "सहेजी गई रिपोर्ट",
+        reportName: "रिपोर्ट का नाम",
+        cancel: "रद्द करें",
+        save: "सहेजें",
+        update: "अपडेट करें",
+        editItem: "आइटम संपादित करें",
+        generatePDF: "PDF बनाएं",
+        unicodePdf: "यूनिकोड प्रिंट / PDF",
+        backToNewEntry: "नई एंट्री पर वापस जाएं",
+        quickAdd: "जोड़ें",
+        searchReports: "रिपोर्ट खोजें...",
+        searchProducts: "उत्पाद, SKU, सप्लायर खोजें...",
+        kpiProducts: "कुल उत्पाद",
+        kpiUnits: "कुल मात्रा",
+        kpiValue: "कुल स्टॉक मूल्य",
+        kpiLowStock: "कम / खाली स्टॉक",
+        kpiCategories: "श्रेणियां",
+        analyticsTitle: "श्रेणीवार विवरण",
+        subtotal: "उप-कुल",
+        discount: "छूट",
+        tax: "टैक्स / GST",
+        grandTotal: "कुल योग"
+    }
+};
+
+// Utility Helpers
+function t(key) {
+    return translations[currentLanguage]?.[key] || translations.en[key] || key;
+}
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatMoney(amount, forPdf = false) {
+    const num = Number(amount) || 0;
+    let symbol = currentCurrency || '₹';
+    if (forPdf && symbol === '₹') {
+        symbol = 'Rs. ';
+    } else if (forPdf && symbol === 'AED') {
+        symbol = 'AED ';
+    } else if (symbol === 'AED') {
+        symbol = 'AED ';
+    }
+    return `${symbol}${num.toFixed(2)}`;
+}
+
+function showToast(message, type = 'info') {
+    if (!toastContainer) return;
+    const iconMap = {
+        success: 'fa-check-circle',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+    };
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.innerHTML = `<i class="fas ${iconMap[type] || iconMap.info}"></i><span>${escapeHtml(message)}</span>`;
+    toastContainer.appendChild(toast);
+
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(30px)';
+        setTimeout(() => toast.remove(), 250);
+    }, 3200);
+}
+
+function showConfirm(message, onConfirm, title = 'Confirm Action') {
+    const modal = document.getElementById('confirmModal');
+    document.getElementById('confirmModalTitle').textContent = title;
+    document.getElementById('confirmModalMessage').textContent = message;
+    confirmCallback = onConfirm;
+    modal.classList.add('active');
+}
+
+function closeConfirmModal() {
+    document.getElementById('confirmModal').classList.remove('active');
+    confirmCallback = null;
+}
+
+function logHistory(type, description) {
+    const entry = {
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+        type,
+        description,
+        timestamp: new Date().toLocaleString()
+    };
+    stockHistory.unshift(entry);
+    if (stockHistory.length > 200) {
+        stockHistory = stockHistory.slice(0, 200);
+    }
+    saveToLocalStorage();
+}
+
+function isOutOfStock(item) {
+    return Number(item.quantity) <= 0;
+}
+
+function isLowStock(item) {
+    if (isOutOfStock(item)) return false;
+    if (item.minStock === null || item.minStock === undefined || item.minStock === '') return false;
+    return Number(item.quantity) <= Number(item.minStock);
+}
+
+function isExpired(item) {
+    if (!item.expiryDate) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(item.expiryDate + 'T00:00:00');
+    return exp < today;
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function () {
+    loadFromLocalStorage();
+    updateCategorySelect();
+    renderStockItems();
+    renderReports();
+    checkEmptyState();
+    updateViewingUI();
+
+    // Set initial language
+    document.getElementById('language').value = currentLanguage;
+    currencySelect.value = currentCurrency;
+    taxRateInput.value = taxRate;
+    discountRateInput.value = discountRate;
+    changeLanguage();
+
+    // Register Service Worker if served over HTTP/HTTPS
+    if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+});
+
+// Theme toggle functionality
+themeToggle.addEventListener('click', () => {
+    const currentTheme = htmlElement.getAttribute('data-theme');
+    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+    htmlElement.setAttribute('data-theme', newTheme);
+
+    themeToggle.innerHTML = newTheme === 'light'
+        ? '<i class="fas fa-moon"></i>'
+        : '<i class="fas fa-sun"></i>';
+
+    localStorage.setItem('theme', newTheme);
+});
+
+const savedTheme = localStorage.getItem('theme');
+if (savedTheme) {
+    htmlElement.setAttribute('data-theme', savedTheme);
+    themeToggle.innerHTML = savedTheme === 'light'
+        ? '<i class="fas fa-moon"></i>'
+        : '<i class="fas fa-sun"></i>';
+}
+
+// Shop & Billing Settings Listeners
+shopNameInput.addEventListener('input', () => {
+    saveToLocalStorage();
+});
+
+currencySelect.addEventListener('change', () => {
+    currentCurrency = currencySelect.value;
+    saveToLocalStorage();
+    renderStockItems();
+});
+
+taxRateInput.addEventListener('input', () => {
+    taxRate = Math.max(0, Math.min(100, parseFloat(taxRateInput.value) || 0));
+    saveToLocalStorage();
+    renderStockItems();
+});
+
+discountRateInput.addEventListener('input', () => {
+    discountRate = Math.max(0, Math.min(100, parseFloat(discountRateInput.value) || 0));
+    saveToLocalStorage();
+    renderStockItems();
+});
+
+// Sidebar toggle
+mobileMenuToggle.addEventListener('click', () => {
+    sidebar.classList.add('active');
+    sidebarOverlay.classList.add('active');
+});
+
+closeSidebarBtn.addEventListener('click', () => {
+    sidebar.classList.remove('active');
+    sidebarOverlay.classList.remove('active');
+});
+
+sidebarOverlay.addEventListener('click', () => {
+    sidebar.classList.remove('active');
+    sidebarOverlay.classList.remove('active');
+});
+
+// Back button functionality
+backButton.addEventListener('click', () => {
+    resetToNewEntry();
+});
+
+// Toggle extra fields & analytics
+toggleExtraFieldsBtn.addEventListener('click', () => {
+    const visible = extraFieldsPanel.style.display !== 'none';
+    extraFieldsPanel.style.display = visible ? 'none' : 'flex';
+});
+
+toggleAnalyticsBtn.addEventListener('click', () => {
+    const isHidden = analyticsBody.style.display === 'none';
+    analyticsBody.style.display = isHidden ? 'block' : 'none';
+    toggleAnalyticsBtn.innerHTML = isHidden
+        ? '<i class="fas fa-chevron-up"></i>'
+        : '<i class="fas fa-chevron-down"></i>';
+    localStorage.setItem('analyticsCollapsed', String(!isHidden));
+});
+
+// Toggle PDF options
+function togglePdfOptions() {
+    pdfOptions.style.display = pdfOptions.style.display === 'none' ? 'block' : 'none';
+}
+
+// Add new category from quick add (click + Enter key)
+function handleQuickAddCategory() {
+    const categoryName = quickAddCategoryInput.value.trim();
+    if (!categoryName) {
+        showToast('Please enter a category name.', 'warning');
+        return;
+    }
+    const added = addCategory(categoryName);
+    quickAddCategoryInput.value = '';
+    setTimeout(() => {
+        categorySelect.value = categoryName;
+    }, 50);
+    if (added) {
+        showToast(`Category "${categoryName}" added.`, 'success');
+    } else {
+        showToast(`Category "${categoryName}" selected.`, 'info');
+    }
+}
+
+quickAddCategoryBtn.addEventListener('click', handleQuickAddCategory);
+quickAddCategoryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        handleQuickAddCategory();
+    }
+});
+
+// Add stock item
+stockForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const category = categorySelect.value;
+    const productName = document.getElementById('productName').value.trim();
+    const quantity = parseInt(document.getElementById('quantity').value, 10);
+    const price = parseFloat(document.getElementById('price').value);
+    const unit = document.getElementById('unitSelect').value || 'pcs';
+    const sku = document.getElementById('productSku').value.trim();
+    const minStockVal = document.getElementById('minStock').value;
+    const minStock = minStockVal !== '' ? Math.max(0, parseInt(minStockVal, 10)) : null;
+    const supplier = document.getElementById('supplierName').value.trim();
+    const expiryDate = document.getElementById('expiryDate').value;
+    const notes = document.getElementById('productNotes').value.trim();
+
+    if (!category) {
+        showToast('Please select a category.', 'warning');
+        return;
+    }
+    if (!productName || isNaN(quantity) || quantity < 0 || isNaN(price) || price < 0) {
+        showToast('Please enter valid product name, quantity, and price.', 'error');
+        return;
+    }
+
+    addStockItem(category, productName, quantity, price, {
+        unit,
+        sku,
+        minStock,
+        supplier,
+        expiryDate,
+        notes
+    });
+
+    stockForm.reset();
+    document.getElementById('unitSelect').value = 'pcs';
+    categorySelect.value = category;
+    showToast(`Added "${productName}" (${quantity} ${unit}).`, 'success');
+});
+
+// Sidebar Search functionality
+searchInput.addEventListener('input', function () {
+    const searchTerm = this.value.toLowerCase().trim();
+    filterReports(searchTerm);
+});
+
+function filterReports(searchTerm) {
+    const reportItems = reportList.querySelectorAll('.report-item');
+    reportItems.forEach(item => {
+        const reportName = item.querySelector('.report-name-text').textContent.toLowerCase();
+        item.style.display = (reportName.includes(searchTerm) || searchTerm === '') ? 'flex' : 'none';
+    });
+}
+
+// Stock Table Search, Filter & Sort
+tableSearchInput.addEventListener('input', renderStockItems);
+filterCategory.addEventListener('change', renderStockItems);
+filterStatus.addEventListener('change', renderStockItems);
+
+document.querySelectorAll('th.sortable').forEach(th => {
+    th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (sortConfig.key === key) {
+            sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortConfig.key = key;
+            sortConfig.direction = 'asc';
+        }
+        updateSortIndicators();
+        renderStockItems();
+    });
+});
+
+function updateSortIndicators() {
+    document.querySelectorAll('th.sortable').forEach(th => {
+        th.classList.remove('sort-asc', 'sort-desc');
+        const icon = th.querySelector('.sort-icon');
+        if (icon) icon.className = 'fas fa-sort sort-icon';
+        if (th.dataset.sort === sortConfig.key) {
+            th.classList.add(sortConfig.direction === 'asc' ? 'sort-asc' : 'sort-desc');
+            if (icon) {
+                icon.className = sortConfig.direction === 'asc'
+                    ? 'fas fa-sort-up sort-icon'
+                    : 'fas fa-sort-down sort-icon';
+            }
+        }
+    });
+}
+
+// Edit item modal events
+document.getElementById('confirmEdit').addEventListener('click', updateStockItem);
+document.getElementById('closeEditModal').addEventListener('click', closeEditModal);
+document.getElementById('cancelEdit').addEventListener('click', closeEditModal);
+
+// Save report modal events
+document.getElementById('confirmSaveReport').addEventListener('click', () => {
+    const reportName = document.getElementById('reportName').value.trim();
+    if (!reportName) {
+        showToast('Please enter a report name.', 'warning');
+        return;
+    }
+    saveReportToStorage(reportName);
+    closeSaveReportModal();
+});
+
+document.getElementById('closeReportModal').addEventListener('click', closeSaveReportModal);
+document.getElementById('cancelSaveReport').addEventListener('click', closeSaveReportModal);
+
+// Update active report button
+updateReportBtn.addEventListener('click', () => {
+    if (!isViewingReport || !currentReportId) return;
+    const idx = reports.findIndex(r => r.id === currentReportId);
+    if (idx === -1) return;
+    reports[idx] = {
+        ...reports[idx],
+        date: new Date().toLocaleString(),
+        shopName: shopNameInput.value || 'Stock Management',
+        items: stockItems.map(item => ({ ...item })),
+        language: currentLanguage,
+        currency: currentCurrency,
+        taxRate,
+        discountRate
+    };
+    saveToLocalStorage();
+    renderReports();
+    showToast(`Report "${reports[idx].name}" updated.`, 'success');
+});
+
+// Clear current stock list
+document.getElementById('clearStockBtn').addEventListener('click', () => {
+    if (stockItems.length === 0) {
+        showToast(t('noItems'), 'info');
+        return;
+    }
+    showConfirm(t('confirmClearList'), () => {
+        const count = stockItems.length;
+        stockItems = [];
+        saveToLocalStorage();
+        logHistory('CLEAR', `Cleared ${count} item(s) from stock list`);
+        renderStockItems();
+        checkEmptyState();
+        showToast('Stock list cleared.', 'info');
+    });
+});
+
+// Confirm dialog modal listeners
+document.getElementById('confirmModalYes').addEventListener('click', () => {
+    const cb = confirmCallback;
+    closeConfirmModal();
+    if (typeof cb === 'function') cb();
+});
+document.getElementById('confirmModalNo').addEventListener('click', closeConfirmModal);
+document.getElementById('closeConfirmModal').addEventListener('click', closeConfirmModal);
+
+// Manage Categories modal events
+document.getElementById('manageCategoriesBtn').addEventListener('click', openManageCategoriesModal);
+document.getElementById('closeCategoriesModal').addEventListener('click', () => {
+    document.getElementById('manageCategoriesModal').classList.remove('active');
+});
+document.getElementById('doneCategoriesModal').addEventListener('click', () => {
+    document.getElementById('manageCategoriesModal').classList.remove('active');
+});
+
+// Backup & Restore modal events
+document.getElementById('backupBtn').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.add('active');
+});
+document.getElementById('closeBackupModal').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.remove('active');
+});
+document.getElementById('closeBackupFooterBtn').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.remove('active');
+});
+document.getElementById('exportJsonBackupBtn').addEventListener('click', exportJsonBackup);
+document.getElementById('importJsonBackupBtn').addEventListener('click', () => {
+    document.getElementById('importJsonBackupInput').click();
+});
+document.getElementById('importJsonBackupInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) importJsonBackup(file);
+    e.target.value = '';
+});
+
+// Excel/CSV Import events
+document.getElementById('importExcelBtn').addEventListener('click', () => {
+    document.getElementById('importExcelInput').click();
+});
+document.getElementById('importExcelInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) importFromExcel(file);
+    e.target.value = '';
+});
+
+// History Modal events
+document.getElementById('historyBtn').addEventListener('click', () => {
+    renderHistory();
+    document.getElementById('historyModal').classList.add('active');
+});
+document.getElementById('closeHistoryModal').addEventListener('click', () => {
+    document.getElementById('historyModal').classList.remove('active');
+});
+document.getElementById('closeHistoryFooterBtn').addEventListener('click', () => {
+    document.getElementById('historyModal').classList.remove('active');
+});
+document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+    if (stockHistory.length === 0) return;
+    showConfirm('Clear all stock movement history logs?', () => {
+        stockHistory = [];
+        saveToLocalStorage();
+        renderHistory();
+        showToast('History log cleared.', 'info');
+    });
+});
+
+// Barcode Scanner Modal events
+document.getElementById('scanBarcodeBtn').addEventListener('click', openBarcodeModal);
+document.getElementById('closeBarcodeModal').addEventListener('click', closeBarcodeModal);
+document.getElementById('cancelBarcodeBtn').addEventListener('click', closeBarcodeModal);
+document.getElementById('applyManualBarcodeBtn').addEventListener('click', () => {
+    const code = document.getElementById('manualBarcodeInput').value.trim();
+    if (code) applyScannedBarcode(code);
+});
+document.getElementById('manualBarcodeInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        const code = e.target.value.trim();
+        if (code) applyScannedBarcode(code);
+    }
+});
+
+// Global Escape shortcut for closing modals/sidebar
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    sidebar.classList.remove('active');
+    sidebarOverlay.classList.remove('active');
+    closeEditModal();
+    closeSaveReportModal();
+    closeConfirmModal();
+    closeBarcodeModal();
+    document.getElementById('manageCategoriesModal').classList.remove('active');
+    document.getElementById('backupModal').classList.remove('active');
+    document.getElementById('historyModal').classList.remove('active');
+});
+
+// Functions
+function changeLanguage() {
+    currentLanguage = document.getElementById("language").value;
+    saveToLocalStorage();
+
+    document.getElementById("appTitle").textContent = t('appTitle');
+    document.getElementById("labelShopName").innerHTML = `<i class="fas fa-store"></i> ${t('shopName')}`;
+    shopNameInput.placeholder = t('shopNamePlaceholder');
+    document.getElementById("labelLanguage").innerHTML = `<i class="fas fa-language"></i> ${t('language')}`;
+    document.getElementById("labelCurrency").innerHTML = `<i class="fas fa-coins"></i> ${t('currency')}`;
+    document.getElementById("labelTaxRate").innerHTML = `<i class="fas fa-percent"></i> ${t('taxRate')}`;
+    document.getElementById("labelDiscountRate").innerHTML = `<i class="fas fa-tags"></i> ${t('discountRate')}`;
+
+    document.getElementById("addStockTitle").textContent = t('addNewStock');
+    document.getElementById("labelCategorySection").textContent = t('categorySection');
+    document.getElementById("btnManageCategories").textContent = t('manageCategories');
+    document.getElementById("labelCategory").innerHTML = `<i class="fas fa-tag"></i> ${t('category')}`;
+    document.getElementById("labelProduct").innerHTML = `<i class="fas fa-box"></i> ${t('productName')}`;
+    document.getElementById("labelQuantity").innerHTML = `<i class="fas fa-cubes"></i> ${t('quantity')}`;
+    document.getElementById("labelUnit").innerHTML = `<i class="fas fa-balance-scale"></i> ${t('unit')}`;
+    document.getElementById("labelPrice").innerHTML = `<i class="fas fa-coins"></i> ${t('price')}`;
+    document.getElementById("productName").placeholder = t('productName');
+    document.getElementById("quantity").placeholder = t('quantity');
+    document.getElementById("price").placeholder = t('price');
+    document.getElementById("addStockBtn").innerHTML = `<i class="fas fa-plus"></i> ${t('addStock')}`;
+    document.getElementById("btnMoreDetails").textContent = t('moreDetails');
+    document.getElementById("btnScanBarcode").textContent = t('scanBarcode');
+    document.getElementById("backButtonText").textContent = t('backToNewEntry');
+    document.getElementById("quickAddCategoryBtn").innerHTML = `<i class="fas fa-plus"></i> ${t('quickAdd')}`;
+    document.getElementById("quickAddCategory").placeholder = t('newCategory');
+    document.getElementById("searchInput").placeholder = t('searchReports');
+    document.getElementById("savedReportsTitle").textContent = t('savedReports');
+    document.getElementById("tableSearchInput").placeholder = t('searchProducts');
+    document.getElementById("btnClearList").textContent = t('clearList');
+
+    // KPI & Analytics labels
+    document.getElementById("kpiProductsLabel").textContent = t('kpiProducts');
+    document.getElementById("kpiUnitsLabel").textContent = t('kpiUnits');
+    document.getElementById("kpiValueLabel").textContent = t('kpiValue');
+    document.getElementById("kpiLowStockLabel").textContent = t('kpiLowStock');
+    document.getElementById("kpiCategoriesLabel").textContent = t('kpiCategories');
+    document.getElementById("analyticsTitle").textContent = t('analyticsTitle');
+
+    // Filter dropdowns
+    const firstOption = categorySelect.options[0];
+    if (firstOption) firstOption.textContent = t('selectCategory');
+    const firstFilterCat = filterCategory.options[0];
+    if (firstFilterCat) firstFilterCat.textContent = t('allCategories');
+    filterStatus.options[0].textContent = t('allStatus');
+    filterStatus.options[1].textContent = t('inStock');
+    filterStatus.options[2].textContent = t('lowStock');
+    filterStatus.options[3].textContent = t('outOfStock');
+
+    // Update table headers while keeping sort icons
+    document.getElementById("stockListTitle").textContent = t('stockList');
+    document.getElementById("thCategory").innerHTML = `${t('category')} <i class="fas fa-sort sort-icon"></i>`;
+    document.getElementById("thProduct").innerHTML = `${t('productName')} <i class="fas fa-sort sort-icon"></i>`;
+    document.getElementById("thQuantity").innerHTML = `${t('quantity')} <i class="fas fa-sort sort-icon"></i>`;
+    document.getElementById("thPrice").innerHTML = `${t('price')} <i class="fas fa-sort sort-icon"></i>`;
+    document.getElementById("thTotal").innerHTML = `${t('total')} <i class="fas fa-sort sort-icon"></i>`;
+    document.getElementById("thActions").textContent = t('actions');
+    updateSortIndicators();
+
+    // Update buttons
+    document.getElementById("btnExcel").textContent = t('exportToExcel');
+    document.getElementById("btnImportExcel").textContent = t('importExcel');
+    document.getElementById("btnPrint").textContent = t('printReport');
+    document.getElementById("btnPDF").textContent = t('exportToPDF');
+    document.getElementById("btnSave").textContent = t('saveReport');
+    document.getElementById("btnUpdateReport").textContent = t('updateReport');
+    document.getElementById("btnExportPDF").textContent = t('generatePDF');
+    document.getElementById("btnUnicodePdf").textContent = t('unicodePdf');
+
+    renderStockItems();
+    renderReports();
+}
+
+function addCategory(name) {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    if (!categories.includes(trimmed)) {
+        categories.push(trimmed);
+        saveToLocalStorage();
+        updateCategorySelect();
+        updateDashboardSummary();
+        return true;
+    }
+    return false;
+}
+
+function updateCategorySelect() {
+    const prevSelected = categorySelect.value;
+    const prevFilter = filterCategory.value;
+
+    categorySelect.innerHTML = `<option value="">${t('selectCategory')}</option>`;
+    editCategory.innerHTML = '';
+    filterCategory.innerHTML = `<option value="">${t('allCategories')}</option>`;
+
+    categories.forEach(category => {
+        const opt1 = document.createElement('option');
+        opt1.value = category;
+        opt1.textContent = category;
+        categorySelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = category;
+        opt2.textContent = category;
+        editCategory.appendChild(opt2);
+
+        const opt3 = document.createElement('option');
+        opt3.value = category;
+        opt3.textContent = category;
+        filterCategory.appendChild(opt3);
+    });
+
+    if (categories.includes(prevSelected)) categorySelect.value = prevSelected;
+    if (categories.includes(prevFilter)) filterCategory.value = prevFilter;
+}
+
+function openManageCategoriesModal() {
+    renderCategoryManageList();
+    document.getElementById('manageCategoriesModal').classList.add('active');
+}
+
+function renderCategoryManageList() {
+    const list = document.getElementById('categoryManageList');
+    list.innerHTML = '';
+
+    if (categories.length === 0) {
+        list.innerHTML = `<p class="muted-text" style="text-align:center; padding: 20px;">No categories yet. Add one above the form.</p>`;
+        return;
+    }
+
+    categories.forEach((cat, idx) => {
+        const usageCount = stockItems.filter(i => i.category === cat).length;
+        const row = document.createElement('div');
+        row.className = 'category-manage-row';
+        row.innerHTML = `
+            <input type="text" class="input-control" value="${escapeHtml(cat)}" id="catRenameInput_${idx}">
+            <span class="unit-badge" title="Items using this category">${usageCount} items</span>
+            <button type="button" class="btn btn-sm btn-primary" onclick="renameCategory(${idx})" title="Save rename">
+                <i class="fas fa-check"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="deleteCategory(${idx})" title="Delete category">
+                <i class="fas fa-trash"></i>
+            </button>
+        `;
+        list.appendChild(row);
+    });
+}
+
+function renameCategory(idx) {
+    const oldName = categories[idx];
+    const input = document.getElementById(`catRenameInput_${idx}`);
+    const newName = input ? input.value.trim() : '';
+
+    if (!newName) {
+        showToast('Category name cannot be empty.', 'warning');
+        return;
+    }
+    if (newName === oldName) return;
+    if (categories.includes(newName)) {
+        showToast('Category already exists.', 'warning');
+        return;
+    }
+
+    categories[idx] = newName;
+    stockItems.forEach(item => {
+        if (item.category === oldName) item.category = newName;
+    });
+    saveToLocalStorage();
+    updateCategorySelect();
+    renderCategoryManageList();
+    renderStockItems();
+    logHistory('EDIT', `Renamed category "${oldName}" to "${newName}"`);
+    showToast(`Category renamed to "${newName}".`, 'success');
+}
+
+function deleteCategory(idx) {
+    const catName = categories[idx];
+    const usageCount = stockItems.filter(i => i.category === catName).length;
+    const msg = usageCount > 0
+        ? `Category "${catName}" is used by ${usageCount} item(s). Remove it from the category list?`
+        : `Delete category "${catName}"?`;
+
+    showConfirm(msg, () => {
+        categories.splice(idx, 1);
+        saveToLocalStorage();
+        updateCategorySelect();
+        renderCategoryManageList();
+        updateDashboardSummary();
+        logHistory('DELETE', `Deleted category "${catName}"`);
+        showToast(`Category "${catName}" deleted.`, 'info');
+    });
+}
+
+function addStockItem(category, productName, quantity, price, extra = {}) {
+    if (category && !categories.includes(category)) {
+        addCategory(category);
+    }
+    const newItem = {
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+        category,
+        productName,
+        quantity: Number(quantity),
+        price: Number(price),
+        unit: extra.unit || 'pcs',
+        sku: extra.sku || '',
+        minStock: (extra.minStock !== undefined && extra.minStock !== null && extra.minStock !== '') ? Number(extra.minStock) : null,
+        supplier: extra.supplier || '',
+        expiryDate: extra.expiryDate || '',
+        notes: extra.notes || ''
+    };
+
+    stockItems.push(newItem);
+    saveToLocalStorage();
+    logHistory('ADD', `Added ${newItem.quantity} ${newItem.unit} of "${newItem.productName}" (${newItem.category})`);
+    renderStockItems();
+    checkEmptyState();
+}
+
+function adjustQuantity(id, delta) {
+    const item = stockItems.find(i => i.id === id);
+    if (!item) return;
+    const oldQty = Number(item.quantity) || 0;
+    const newQty = Math.max(0, oldQty + delta);
+    if (newQty === oldQty) return;
+
+    item.quantity = newQty;
+    saveToLocalStorage();
+    logHistory(delta > 0 ? 'STOCK_IN' : 'STOCK_OUT', `${item.productName}: ${oldQty} → ${newQty} ${item.unit || 'pcs'}`);
+    renderStockItems();
+}
+
+function getFilteredAndSortedItems() {
+    const search = (tableSearchInput.value || '').toLowerCase().trim();
+    const catFilter = filterCategory.value;
+    const statusFilter = filterStatus.value;
+
+    let result = stockItems.filter(item => {
+        if (catFilter && item.category !== catFilter) return false;
+        if (statusFilter === 'out' && !isOutOfStock(item)) return false;
+        if (statusFilter === 'low' && !isLowStock(item)) return false;
+        if (statusFilter === 'in' && (isOutOfStock(item) || isLowStock(item))) return false;
+
+        if (search) {
+            const haystack = [
+                item.category,
+                item.productName,
+                item.sku,
+                item.supplier,
+                item.notes
+            ].filter(Boolean).join(' ').toLowerCase();
+            if (!haystack.includes(search)) return false;
+        }
+        return true;
+    });
+
+    if (sortConfig.key) {
+        const dir = sortConfig.direction === 'asc' ? 1 : -1;
+        result = [...result].sort((a, b) => {
+            let valA, valB;
+            if (sortConfig.key === 'total') {
+                valA = Number(a.quantity) * Number(a.price);
+                valB = Number(b.quantity) * Number(b.price);
+            } else if (sortConfig.key === 'quantity' || sortConfig.key === 'price') {
+                valA = Number(a[sortConfig.key]);
+                valB = Number(b[sortConfig.key]);
+            } else {
+                valA = String(a[sortConfig.key] || '').toLowerCase();
+                valB = String(b[sortConfig.key] || '').toLowerCase();
+            }
+            if (valA < valB) return -1 * dir;
+            if (valA > valB) return 1 * dir;
+            return 0;
+        });
+    }
+
+    return result;
+}
+
+function calculateFinancials(items) {
+    const totalUnits = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
+    const subtotal = items.reduce((sum, i) => sum + ((Number(i.quantity) || 0) * (Number(i.price) || 0)), 0);
+    const discountAmt = subtotal * ((Number(discountRate) || 0) / 100);
+    const afterDiscount = Math.max(0, subtotal - discountAmt);
+    const taxAmt = afterDiscount * ((Number(taxRate) || 0) / 100);
+    const grandTotal = afterDiscount + taxAmt;
+    return { totalUnits, subtotal, discountAmt, taxAmt, grandTotal };
+}
+
+function updateDashboardSummary() {
+    const { totalUnits, grandTotal } = calculateFinancials(stockItems);
+    const lowOrOutCount = stockItems.filter(i => isLowStock(i) || isOutOfStock(i)).length;
+
+    document.getElementById('kpiProducts').textContent = stockItems.length;
+    document.getElementById('kpiUnits').textContent = totalUnits;
+    document.getElementById('kpiValue').textContent = formatMoney(grandTotal);
+    document.getElementById('kpiLowStock').textContent = lowOrOutCount;
+    document.getElementById('kpiCategories').textContent = categories.length;
+
+    const lowCard = document.getElementById('kpiLowStockCard');
+    lowCard.classList.toggle('kpi-alert', lowOrOutCount > 0);
+    lowCard.classList.toggle('kpi-warning', lowOrOutCount === 0);
+
+    renderCategoryAnalytics();
+}
+
+function renderCategoryAnalytics() {
+    const container = document.getElementById('categoryBreakdownList');
+    if (stockItems.length === 0) {
+        container.innerHTML = `<p class="muted-text">${escapeHtml(t('noItems'))}</p>`;
+        return;
+    }
+
+    const totalVal = stockItems.reduce((sum, i) => sum + (Number(i.quantity) * Number(i.price)), 0);
+    const map = {};
+    stockItems.forEach(item => {
+        const cat = item.category || 'Uncategorized';
+        if (!map[cat]) map[cat] = { count: 0, qty: 0, value: 0 };
+        map[cat].count += 1;
+        map[cat].qty += Number(item.quantity) || 0;
+        map[cat].value += (Number(item.quantity) || 0) * (Number(item.price) || 0);
+    });
+
+    const entries = Object.entries(map).sort((a, b) => b[1].value - a[1].value);
+    container.innerHTML = entries.map(([cat, stat]) => {
+        const pct = totalVal > 0 ? Math.round((stat.value / totalVal) * 100) : 0;
+        return `
+            <div class="breakdown-item">
+                <div class="breakdown-top">
+                    <span>${escapeHtml(cat)}</span>
+                    <span>${formatMoney(stat.value)}</span>
+                </div>
+                <div class="breakdown-meta">
+                    <span>${stat.count} item(s) · ${stat.qty} qty</span>
+                    <span>${pct}%</span>
+                </div>
+                <div class="breakdown-bar-bg">
+                    <div class="breakdown-bar-fill" style="width: ${pct}%;"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderStockItems() {
+    stockTable.innerHTML = '';
+    const displayedItems = getFilteredAndSortedItems();
+
+    displayedItems.forEach((item, index) => {
+        const qty = Number(item.quantity) || 0;
+        const price = Number(item.price) || 0;
+        const total = qty * price;
+        const unit = item.unit || 'pcs';
+        const out = isOutOfStock(item);
+        const low = isLowStock(item);
+        const expired = isExpired(item);
+
+        const row = document.createElement('tr');
+        row.className = 'fade-in';
+        if (out) row.classList.add('out-stock-row');
+        else if (low) row.classList.add('low-stock-row');
+
+        let statusBadge = '';
+        if (out) {
+            statusBadge = `<span class="status-badge out"><i class="fas fa-circle-xmark"></i> ${escapeHtml(t('outOfStock'))}</span>`;
+        } else if (low) {
+            statusBadge = `<span class="status-badge low"><i class="fas fa-triangle-exclamation"></i> ${escapeHtml(t('lowStock'))}</span>`;
+        }
+        if (expired) {
+            statusBadge += `<span class="status-badge expired"><i class="fas fa-calendar-xmark"></i> Expired</span>`;
+        }
+
+        const metaPills = [];
+        if (item.sku) metaPills.push(`<span class="meta-pill"><i class="fas fa-barcode"></i> ${escapeHtml(item.sku)}</span>`);
+        if (item.supplier) metaPills.push(`<span class="meta-pill"><i class="fas fa-truck"></i> ${escapeHtml(item.supplier)}</span>`);
+        if (item.expiryDate) metaPills.push(`<span class="meta-pill"><i class="fas fa-calendar"></i> ${escapeHtml(item.expiryDate)}</span>`);
+        if (item.notes) metaPills.push(`<span class="meta-pill"><i class="fas fa-sticky-note"></i> ${escapeHtml(item.notes)}</span>`);
+
+        row.innerHTML = `
+            <td>${index + 1}</td>
+            <td>${escapeHtml(item.category)}</td>
+            <td>
+                <div><strong>${escapeHtml(item.productName)}</strong>${statusBadge}</div>
+                ${metaPills.length ? `<div class="item-submeta">${metaPills.join('')}</div>` : ''}
+            </td>
+            <td>
+                <div class="qty-stepper">
+                    <button type="button" class="qty-step-btn" onclick="adjustQuantity('${item.id}', -1)" title="Decrease quantity">-</button>
+                    <span><strong>${qty}</strong></span>
+                    <button type="button" class="qty-step-btn" onclick="adjustQuantity('${item.id}', 1)" title="Increase quantity">+</button>
+                    <span class="unit-badge">${escapeHtml(unit)}</span>
+                </div>
+            </td>
+            <td>${formatMoney(price)}</td>
+            <td>${formatMoney(total)}</td>
+            <td class="action-cell">
+                <button type="button" class="action-btn action-btn-edit tooltip" onclick="openEditModal('${item.id}')">
+                    <i class="fas fa-edit"></i>
+                    <span class="tooltiptext">${escapeHtml(t('edit'))}</span>
+                </button>
+                <button type="button" class="action-btn action-btn-delete tooltip" onclick="deleteStockItem('${item.id}')">
+                    <i class="fas fa-trash-alt"></i>
+                    <span class="tooltiptext">${escapeHtml(t('delete'))}</span>
+                </button>
+            </td>
+        `;
+        stockTable.appendChild(row);
+    });
+
+    // Render summary footer
+    if (displayedItems.length > 0) {
+        const fin = calculateFinancials(displayedItems);
+        let footHtml = `
+            <tr>
+                <td colspan="3" style="text-align:right;">${escapeHtml(t('subtotal'))}:</td>
+                <td>${fin.totalUnits}</td>
+                <td>—</td>
+                <td>${formatMoney(fin.subtotal)}</td>
+                <td></td>
+            </tr>
+        `;
+        if (discountRate > 0) {
+            footHtml += `
+                <tr>
+                    <td colspan="5" style="text-align:right;">${escapeHtml(t('discount'))} (${discountRate}%):</td>
+                    <td>-${formatMoney(fin.discountAmt)}</td>
+                    <td></td>
+                </tr>
+            `;
+        }
+        if (taxRate > 0) {
+            footHtml += `
+                <tr>
+                    <td colspan="5" style="text-align:right;">${escapeHtml(t('tax'))} (${taxRate}%):</td>
+                    <td>+${formatMoney(fin.taxAmt)}</td>
+                    <td></td>
+                </tr>
+            `;
+        }
+        footHtml += `
+            <tr class="grand-total-row">
+                <td colspan="5" style="text-align:right;">${escapeHtml(t('grandTotal'))}:</td>
+                <td>${formatMoney(fin.grandTotal)}</td>
+                <td></td>
+            </tr>
+        `;
+        stockTableFoot.innerHTML = footHtml;
+        stockTableFoot.style.display = 'table-footer-group';
+    } else {
+        stockTableFoot.innerHTML = '';
+        stockTableFoot.style.display = 'none';
+    }
+
+    checkEmptyState(displayedItems.length);
+    updateDashboardSummary();
+}
+
+function deleteStockItem(id) {
+    const item = stockItems.find(i => i.id === id);
+    if (!item) return;
+
+    showConfirm(t('confirmDelete'), () => {
+        stockItems = stockItems.filter(i => i.id !== id);
+        saveToLocalStorage();
+        logHistory('DELETE', `Deleted "${item.productName}" (${item.quantity} ${item.unit || 'pcs'})`);
+        renderStockItems();
+        checkEmptyState();
+        showToast(`Deleted "${item.productName}".`, 'info');
+    });
+}
+
+function openEditModal(id) {
+    const item = stockItems.find(item => item.id === id);
+    if (!item) return;
+
+    editingItemId = id;
+    if (item.category && !categories.includes(item.category)) {
+        addCategory(item.category);
+    }
+    document.getElementById('editCategory').value = item.category;
+    document.getElementById('editProductName').value = item.productName;
+    document.getElementById('editQuantity').value = item.quantity;
+    document.getElementById('editUnit').value = item.unit || 'pcs';
+    document.getElementById('editPrice').value = item.price;
+    document.getElementById('editMinStock').value = (item.minStock !== null && item.minStock !== undefined) ? item.minStock : '';
+    document.getElementById('editSku').value = item.sku || '';
+    document.getElementById('editSupplier').value = item.supplier || '';
+    document.getElementById('editExpiry').value = item.expiryDate || '';
+    document.getElementById('editNotes').value = item.notes || '';
+    document.getElementById('editItemId').value = id;
+
+    editItemModal.classList.add('active');
+}
+
+function closeEditModal() {
+    editItemModal.classList.remove('active');
+    editingItemId = null;
+}
+
+function updateStockItem() {
+    const id = document.getElementById('editItemId').value;
+    const category = document.getElementById('editCategory').value;
+    const productName = document.getElementById('editProductName').value.trim();
+    const quantity = parseInt(document.getElementById('editQuantity').value, 10);
+    const unit = document.getElementById('editUnit').value || 'pcs';
+    const price = parseFloat(document.getElementById('editPrice').value);
+    const minStockRaw = document.getElementById('editMinStock').value;
+    const minStock = minStockRaw !== '' ? Math.max(0, parseInt(minStockRaw, 10)) : null;
+    const sku = document.getElementById('editSku').value.trim();
+    const supplier = document.getElementById('editSupplier').value.trim();
+    const expiryDate = document.getElementById('editExpiry').value;
+    const notes = document.getElementById('editNotes').value.trim();
+
+    if (!category || !productName || isNaN(quantity) || quantity < 0 || isNaN(price) || price < 0) {
+        showToast('Please enter valid item details.', 'error');
+        return;
+    }
+
+    const index = stockItems.findIndex(item => item.id === id);
+    if (index !== -1) {
+        stockItems[index] = {
+            id,
+            category,
+            productName,
+            quantity,
+            unit,
+            price,
+            minStock,
+            sku,
+            supplier,
+            expiryDate,
+            notes
+        };
+
+        saveToLocalStorage();
+        logHistory('EDIT', `Updated "${productName}" (${quantity} ${unit} @ ${formatMoney(price)})`);
+        renderStockItems();
+        closeEditModal();
+        showToast(`Updated "${productName}".`, 'success');
+    }
+}
+
+function checkEmptyState(displayedCount = null) {
+    const count = displayedCount !== null ? displayedCount : getFilteredAndSortedItems().length;
+    const emptyP = document.querySelector("#emptyState p");
+    if (stockItems.length === 0) {
+        emptyP.textContent = t('noItems');
+        emptyState.style.display = "block";
+    } else if (count === 0) {
+        emptyP.textContent = t('noMatches');
+        emptyState.style.display = "block";
+    } else {
+        emptyState.style.display = "none";
+    }
+}
+
+function saveReport() {
+    if (stockItems.length === 0) {
+        showToast(t('noItems'), 'warning');
+        return;
+    }
+    document.getElementById('reportName').value = '';
+    saveReportModal.classList.add('active');
+    setTimeout(() => document.getElementById('reportName').focus(), 100);
+}
+
+function closeSaveReportModal() {
+    saveReportModal.classList.remove('active');
+}
+
+function saveReportToStorage(name) {
+    const shopName = shopNameInput.value || 'Stock Management';
+    const report = {
+        id: Date.now().toString(),
+        name,
+        date: new Date().toLocaleString(),
+        shopName,
+        items: stockItems.map(item => ({ ...item })),
+        language: currentLanguage,
+        currency: currentCurrency,
+        taxRate,
+        discountRate
+    };
+
+    reports.push(report);
+    isViewingReport = false;
+    currentReportId = null;
+
+    // Clear the stock items from the main dashboard after saving
+    stockItems = [];
+    saveToLocalStorage();
+    renderReports();
+    renderStockItems();
+    updateViewingUI();
+    showToast(`Report "${name}" saved.`, 'success');
+}
+
+function renderReports() {
+    reportList.innerHTML = '';
+    if (reports.length === 0) {
+        reportList.innerHTML = `<li class="muted-text" style="padding: 10px 4px;">No saved reports yet.</li>`;
+        return;
+    }
+
+    reports.forEach(report => {
+        const li = document.createElement('li');
+        li.className = 'report-item';
+        const itemCount = Array.isArray(report.items) ? report.items.length : 0;
+        li.innerHTML = `
+            <div class="report-item-header">
+                <span class="report-name-text"><span class="report-status ${currentReportId === report.id ? 'active' : ''}"></span>${escapeHtml(report.name)}</span>
+                <div class="report-actions">
+                    <button type="button" class="tooltip" onclick="loadReport('${report.id}')" title="${escapeHtml(t('view'))}">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button type="button" class="tooltip" onclick="duplicateReport('${report.id}')" title="${escapeHtml(t('duplicate'))}">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                    <button type="button" class="tooltip" onclick="deleteReport('${report.id}')" title="${escapeHtml(t('delete'))}">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+            </div>
+            <span class="report-item-date">${escapeHtml(report.date)} · ${itemCount} item(s)</span>
+        `;
+        reportList.appendChild(li);
+    });
+}
+
+function updateViewingUI() {
+    if (isViewingReport && currentReportId) {
+        const rep = reports.find(r => r.id === currentReportId);
+        backButton.classList.add('visible');
+        updateReportBtn.style.display = 'inline-flex';
+        if (rep) {
+            viewingReportName.textContent = rep.name;
+            viewingBadge.style.display = 'inline-flex';
+        }
+    } else {
+        backButton.classList.remove('visible');
+        updateReportBtn.style.display = 'none';
+        viewingBadge.style.display = 'none';
+    }
+}
+
+function loadReport(id) {
+    const report = reports.find(r => r.id === id);
+    if (!report) return;
+
+    shopNameInput.value = report.shopName || '';
+    stockItems = (report.items || []).map(item => ({ ...item }));
+
+    // Ensure categories from report exist
+    stockItems.forEach(item => {
+        if (item.category && !categories.includes(item.category)) {
+            categories.push(item.category);
+        }
+    });
+    updateCategorySelect();
+
+    if (report.currency) {
+        currentCurrency = report.currency;
+        currencySelect.value = currentCurrency;
+    }
+    if (report.taxRate !== undefined) {
+        taxRate = Number(report.taxRate) || 0;
+        taxRateInput.value = taxRate;
+    }
+    if (report.discountRate !== undefined) {
+        discountRate = Number(report.discountRate) || 0;
+        discountRateInput.value = discountRate;
+    }
+
+    isViewingReport = true;
+    currentReportId = id;
+
+    if (report.language) {
+        document.getElementById('language').value = report.language;
+        currentLanguage = report.language;
+        changeLanguage();
+    } else {
+        renderStockItems();
+        renderReports();
+    }
+
+    updateViewingUI();
+    sidebar.classList.remove('active');
+    sidebarOverlay.classList.remove('active');
+    saveToLocalStorage();
+    showToast(`Loaded report "${report.name}".`, 'info');
+}
+
+function duplicateReport(id) {
+    const report = reports.find(r => r.id === id);
+    if (!report) return;
+
+    const copy = {
+        ...report,
+        id: Date.now().toString(),
+        name: `${report.name} (Copy)`,
+        date: new Date().toLocaleString(),
+        items: (report.items || []).map(item => ({ ...item }))
+    };
+    reports.push(copy);
+    saveToLocalStorage();
+    renderReports();
+    showToast(`Duplicated "${report.name}".`, 'success');
+}
+
+function resetToNewEntry() {
+    stockItems = [];
+    isViewingReport = false;
+    currentReportId = null;
+    updateViewingUI();
+    renderReports();
+    saveToLocalStorage();
+    renderStockItems();
+}
+
+function deleteReport(id) {
+    const rep = reports.find(r => r.id === id);
+    showConfirm(t('confirmDeleteReport'), () => {
+        reports = reports.filter(r => r.id !== id);
+        if (currentReportId === id) {
+            resetToNewEntry();
+        }
+        saveToLocalStorage();
+        renderReports();
+        if (rep) showToast(`Deleted report "${rep.name}".`, 'info');
+    });
+}
+
+function printReport() {
+    if (stockItems.length === 0) {
+        showToast(t('noItems'), 'warning');
+        return;
+    }
+
+    const shopName = shopNameInput.value || "Stock Management";
+    document.getElementById("printShopName").textContent = shopName;
+
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+    document.getElementById("printDate").textContent = "Generated on: " + formattedDate;
+    document.getElementById("printFooterDate").textContent = formattedDate;
+
+    window.print();
+}
+
+function exportToExcel() {
+    if (stockItems.length === 0) {
+        showToast(t('noItems'), 'warning');
+        return;
+    }
+    if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded (check internet connection).', 'error');
+        return;
+    }
+
+    const shopName = shopNameInput.value || "Stock Management";
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString().replace(/\//g, '-');
+
+    const data = [
+        [
+            '#',
+            t('category'),
+            t('productName'),
+            t('quantity'),
+            t('unit'),
+            `${t('price')} (${currentCurrency})`,
+            `${t('total')} (${currentCurrency})`,
+            'SKU / Barcode',
+            'Min Stock',
+            'Supplier',
+            'Expiry Date',
+            'Notes'
+        ]
+    ];
+
+    stockItems.forEach((item, index) => {
+        const qty = Number(item.quantity) || 0;
+        const price = Number(item.price) || 0;
+        const total = (qty * price).toFixed(2);
+        data.push([
+            index + 1,
+            item.category,
+            item.productName,
+            qty,
+            item.unit || 'pcs',
+            price.toFixed(2),
+            total,
+            item.sku || '',
+            item.minStock !== null && item.minStock !== undefined ? item.minStock : '',
+            item.supplier || '',
+            item.expiryDate || '',
+            item.notes || ''
+        ]);
+    });
+
+    const fin = calculateFinancials(stockItems);
+    data.push([]);
+    data.push(['', '', 'Subtotal', fin.totalUnits, '', '', fin.subtotal.toFixed(2)]);
+    if (discountRate > 0) {
+        data.push(['', '', `Discount (${discountRate}%)`, '', '', '', `-${fin.discountAmt.toFixed(2)}`]);
+    }
+    if (taxRate > 0) {
+        data.push(['', '', `Tax / GST (${taxRate}%)`, '', '', '', `+${fin.taxAmt.toFixed(2)}`]);
+    }
+    data.push(['', '', 'Grand Total', '', '', '', fin.grandTotal.toFixed(2)]);
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Stock");
+    XLSX.writeFile(wb, `${shopName}_Stock_${formattedDate}.xlsx`);
+    showToast('Excel report exported.', 'success');
+}
+
+function importFromExcel(file) {
+    if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded (check internet connection).', 'error');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+            if (!rows || rows.length === 0) {
+                showToast('No rows found in the uploaded file.', 'warning');
+                return;
+            }
+
+            let importedCount = 0;
+            rows.forEach(rawRow => {
+                const normalized = {};
+                Object.keys(rawRow).forEach(k => {
+                    normalized[k.trim().toLowerCase()] = rawRow[k];
+                });
+
+                const getField = (keys) => {
+                    for (const k of keys) {
+                        for (const nk of Object.keys(normalized)) {
+                            if (nk === k || nk.includes(k)) {
+                                if (normalized[nk] !== '' && normalized[nk] !== undefined) {
+                                    return normalized[nk];
+                                }
+                            }
+                        }
+                    }
+                    return '';
+                };
+
+                const productName = String(getField(['product name', 'product', 'item', 'name', 'ઉત્પાદન', 'उत्पाद'])).trim();
+                if (!productName) return;
+                const lowerName = productName.toLowerCase();
+                if (lowerName === 'subtotal' || lowerName === 'grand total' || lowerName.startsWith('discount') || lowerName.startsWith('tax')) {
+                    return;
+                }
+
+                const category = String(getField(['category', 'વર્ગ', 'श्रेणी']) || 'General').trim();
+                const quantity = parseInt(getField(['quantity', 'qty', 'જથ્થો', 'मात्रा']), 10);
+                const price = parseFloat(getField(['price', 'rate', 'cost', 'કિંમત', 'मूल्य']));
+
+                if (isNaN(quantity) || quantity < 0 || isNaN(price) || price < 0) return;
+
+                const unit = String(getField(['unit', 'એકમ', 'इकाई']) || 'pcs').trim();
+                const sku = String(getField(['sku', 'barcode']) || '').trim();
+                const minStockRaw = getField(['min stock', 'minstock', 'alert']);
+                const minStock = minStockRaw !== '' && !isNaN(parseInt(minStockRaw, 10)) ? parseInt(minStockRaw, 10) : null;
+                const supplier = String(getField(['supplier', 'vendor']) || '').trim();
+                const expiryDate = String(getField(['expiry', 'exp']) || '').trim();
+                const notes = String(getField(['notes', 'remark']) || '').trim();
+
+                addCategory(category);
+                stockItems.push({
+                    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+                    category,
+                    productName,
+                    quantity,
+                    unit,
+                    price,
+                    minStock,
+                    sku,
+                    supplier,
+                    expiryDate,
+                    notes
+                });
+                importedCount++;
+            });
+
+            if (importedCount > 0) {
+                saveToLocalStorage();
+                logHistory('IMPORT', `Imported ${importedCount} item(s) from "${file.name}"`);
+                renderStockItems();
+                showToast(`Successfully imported ${importedCount} item(s).`, 'success');
+            } else {
+                showToast('No valid product rows found. Ensure columns include Product Name, Quantity, and Price.', 'warning');
+            }
+        } catch (err) {
+            showToast('Failed to read file. Please check the Excel/CSV format.', 'error');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function exportToPDF() {
+    if (stockItems.length === 0) {
+        showToast(t('noItems'), 'warning');
+        return;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library not loaded (check internet connection).', 'error');
+        return;
+    }
+
+    const shopName = shopNameInput.value || "Stock Management";
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString();
+
+    const pageSize = document.getElementById('pdfPageSize').value || 'a4';
+    const orientation = document.getElementById('pdfOrientation').value || 'portrait';
+    const colorScheme = document.getElementById('pdfColorScheme').value || 'default';
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+        orientation: orientation,
+        unit: 'mm',
+        format: pageSize
+    });
+
+    let headerColor, textColor;
+    switch (colorScheme) {
+        case 'professional':
+            headerColor = [44, 62, 80];
+            textColor = [52, 73, 94];
+            break;
+        case 'colorful':
+            headerColor = [142, 68, 173];
+            textColor = [41, 128, 185];
+            break;
+        default:
+            headerColor = [67, 97, 238];
+            textColor = [0, 0, 0];
+    }
+
+    doc.setFontSize(18);
+    doc.setTextColor(headerColor[0], headerColor[1], headerColor[2]);
+    doc.text(shopName, doc.internal.pageSize.width / 2, 15, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+    doc.text('Stock Inventory Report', doc.internal.pageSize.width / 2, 22, { align: 'center' });
+    doc.text(`Generated on: ${formattedDate}`, doc.internal.pageSize.width / 2, 29, { align: 'center' });
+
+    doc.setFontSize(10);
+    doc.text(`Language: ${currentLanguage.toUpperCase()}`, doc.internal.pageSize.width - 20, 10, { align: 'right' });
+
+    const tableData = stockItems.map((item, index) => {
+        const qty = Number(item.quantity) || 0;
+        const price = Number(item.price) || 0;
+        const total = qty * price;
+        const nameLabel = item.sku ? `${item.productName} [${item.sku}]` : item.productName;
+        return [
+            index + 1,
+            item.category,
+            nameLabel,
+            `${qty} ${item.unit || 'pcs'}`,
+            formatMoney(price, true),
+            formatMoney(total, true)
+        ];
+    });
+
+    // Use English headers for jsPDF Helvetica compatibility when non-Latin scripts are active
+    const pdfHeaders = currentLanguage === 'en'
+        ? ['#', 'Category', 'Product Name', 'Quantity', 'Price', 'Total']
+        : ['#', 'Category', 'Product Name', 'Quantity', 'Price', 'Total'];
+
+    doc.autoTable({
+        head: [pdfHeaders],
+        body: tableData,
+        startY: 35,
+        theme: 'grid',
+        styles: {
+            fontSize: 9.5,
+            cellPadding: 3,
+            textColor: [0, 0, 0]
+        },
+        headStyles: {
+            fillColor: headerColor,
+            textColor: [255, 255, 255],
+            fontStyle: 'bold'
+        },
+        alternateRowStyles: {
+            fillColor: [245, 245, 245]
+        },
+        columnStyles: {
+            0: { cellWidth: 10 },
+            3: { halign: 'center' },
+            4: { halign: 'right' },
+            5: { halign: 'right' }
+        }
+    });
+
+    // Summary block after table
+    const fin = calculateFinancials(stockItems);
+    let y = (doc.lastAutoTable?.finalY || 40) + 8;
+    const rightX = doc.internal.pageSize.width - 14;
+    if (y > doc.internal.pageSize.height - 35) {
+        doc.addPage();
+        y = 20;
+    }
+
+    doc.setFontSize(10);
+    doc.setTextColor(40, 40, 40);
+    doc.text(`Total Items: ${stockItems.length}   |   Total Qty: ${fin.totalUnits}`, 14, y);
+    doc.text(`Subtotal: ${formatMoney(fin.subtotal, true)}`, rightX, y, { align: 'right' });
+
+    if (discountRate > 0) {
+        y += 6;
+        doc.text(`Discount (${discountRate}%): -${formatMoney(fin.discountAmt, true)}`, rightX, y, { align: 'right' });
+    }
+    if (taxRate > 0) {
+        y += 6;
+        doc.text(`Tax / GST (${taxRate}%): +${formatMoney(fin.taxAmt, true)}`, rightX, y, { align: 'right' });
+    }
+    y += 7;
+    doc.setFontSize(12);
+    doc.setTextColor(headerColor[0], headerColor[1], headerColor[2]);
+    doc.text(`Grand Total: ${formatMoney(fin.grandTotal, true)}`, rightX, y, { align: 'right' });
+
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        doc.text('Generated by Stock Management System', doc.internal.pageSize.width / 2, doc.internal.pageSize.height - 10, { align: 'center' });
+        doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 20, doc.internal.pageSize.height - 10, { align: 'right' });
+    }
+
+    doc.save(`${shopName}_Stock_${formattedDate.replace(/\//g, '-')}.pdf`);
+    pdfOptions.style.display = 'none';
+    showToast('PDF report generated.', 'success');
+}
+
+// JSON Backup & Restore
+function exportJsonBackup() {
+    const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        shopName: shopNameInput.value || '',
+        language: currentLanguage,
+        currency: currentCurrency,
+        taxRate,
+        discountRate,
+        categories,
+        stockItems,
+        reports,
+        stockHistory
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `StockBackup_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Full JSON backup downloaded.', 'success');
+}
+
+function importJsonBackup(file) {
+    const mode = document.getElementById('restoreModeSelect').value || 'merge';
+    const reader = new FileReader();
+    reader.onload = function (e) {
+        try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
+
+            const incomingCategories = Array.isArray(parsed.categories) ? parsed.categories : [];
+            const incomingItems = Array.isArray(parsed.stockItems) ? parsed.stockItems : [];
+            const incomingReports = Array.isArray(parsed.reports) ? parsed.reports : [];
+            const incomingHistory = Array.isArray(parsed.stockHistory) ? parsed.stockHistory : [];
+
+            if (mode === 'replace') {
+                categories = [...incomingCategories];
+                stockItems = incomingItems.map(i => ({ ...i }));
+                reports = incomingReports.map(r => ({ ...r }));
+                stockHistory = incomingHistory.map(h => ({ ...h }));
+                if (parsed.shopName !== undefined) shopNameInput.value = parsed.shopName;
+                if (parsed.language) {
+                    currentLanguage = parsed.language;
+                    document.getElementById('language').value = currentLanguage;
+                }
+                if (parsed.currency) {
+                    currentCurrency = parsed.currency;
+                    currencySelect.value = currentCurrency;
+                }
+                if (parsed.taxRate !== undefined) {
+                    taxRate = Number(parsed.taxRate) || 0;
+                    taxRateInput.value = taxRate;
+                }
+                if (parsed.discountRate !== undefined) {
+                    discountRate = Number(parsed.discountRate) || 0;
+                    discountRateInput.value = discountRate;
+                }
+                isViewingReport = false;
+                currentReportId = null;
+            } else {
+                incomingCategories.forEach(c => {
+                    if (c && !categories.includes(c)) categories.push(c);
+                });
+                const existingItemIds = new Set(stockItems.map(i => i.id));
+                incomingItems.forEach(i => {
+                    const copy = { ...i };
+                    if (existingItemIds.has(copy.id)) {
+                        copy.id = Date.now().toString() + Math.random().toString(36).slice(2, 6);
+                    }
+                    stockItems.push(copy);
+                    if (copy.category && !categories.includes(copy.category)) categories.push(copy.category);
+                });
+                const existingReportIds = new Set(reports.map(r => r.id));
+                incomingReports.forEach(r => {
+                    const copy = { ...r };
+                    if (existingReportIds.has(copy.id)) {
+                        copy.id = Date.now().toString() + Math.random().toString(36).slice(2, 6);
+                    }
+                    reports.push(copy);
+                });
+                stockHistory = [...incomingHistory, ...stockHistory].slice(0, 200);
+            }
+
+            saveToLocalStorage();
+            updateCategorySelect();
+            updateViewingUI();
+            changeLanguage();
+            document.getElementById('backupModal').classList.remove('active');
+            logHistory('IMPORT', `Restored backup (${mode}) from "${file.name}"`);
+            showToast(`Backup restored (${mode} mode).`, 'success');
+        } catch (err) {
+            showToast('Invalid backup JSON file.', 'error');
+        }
+    };
+    reader.readAsText(file);
+}
+
+// Render History
+function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (stockHistory.length === 0) {
+        list.innerHTML = `<p class="muted-text" style="text-align:center; padding: 20px;">No activity logged yet.</p>`;
+        return;
+    }
+    list.innerHTML = stockHistory.map(h => `
+        <div class="history-item type-${escapeHtml((h.type || 'info').toLowerCase())}">
+            <div>
+                <strong>[${escapeHtml(h.type)}]</strong> ${escapeHtml(h.description)}
+            </div>
+            <span class="history-time">${escapeHtml(h.timestamp)}</span>
+        </div>
+    `).join('');
+}
+
+// Barcode Scanner
+function openBarcodeModal() {
+    const modal = document.getElementById('barcodeModal');
+    const statusEl = document.getElementById('barcodeStatus');
+    const manualInput = document.getElementById('manualBarcodeInput');
+    manualInput.value = '';
+    modal.classList.add('active');
+    setTimeout(() => manualInput.focus(), 100);
+
+    if (typeof Html5Qrcode === 'undefined') {
+        statusEl.textContent = 'Camera scanner library unavailable offline. You can type or use a USB barcode scanner below.';
+        return;
+    }
+
+    statusEl.textContent = 'Starting camera...';
+    try {
+        html5QrCodeInstance = new Html5Qrcode("barcodeReader");
+        html5QrCodeInstance.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 140 } },
+            (decodedText) => {
+                applyScannedBarcode(decodedText);
+            },
+            () => {}
+        ).then(() => {
+            isScannerRunning = true;
+            statusEl.textContent = 'Point camera at a barcode or QR code.';
+        }).catch(() => {
+            isScannerRunning = false;
+            statusEl.textContent = 'Camera access denied or unavailable. Use manual/USB barcode input below.';
+        });
+    } catch (err) {
+        statusEl.textContent = 'Camera unavailable. Use manual/USB barcode input below.';
+    }
+}
+
+function closeBarcodeModal() {
+    const modal = document.getElementById('barcodeModal');
+    if (html5QrCodeInstance && isScannerRunning) {
+        html5QrCodeInstance.stop().then(() => {
+            html5QrCodeInstance.clear();
+            isScannerRunning = false;
+        }).catch(() => {
+            isScannerRunning = false;
+        });
+    }
+    modal.classList.remove('active');
+}
+
+function applyScannedBarcode(code) {
+    extraFieldsPanel.style.display = 'flex';
+    document.getElementById('productSku').value = code;
+
+    // Smart lookup if SKU already exists in stockItems
+    const existing = stockItems.find(i => i.sku && i.sku.toLowerCase() === code.toLowerCase());
+    if (existing) {
+        categorySelect.value = existing.category;
+        document.getElementById('productName').value = existing.productName;
+        document.getElementById('unitSelect').value = existing.unit || 'pcs';
+        document.getElementById('price').value = existing.price;
+        document.getElementById('supplierName').value = existing.supplier || '';
+        showToast(`Matched existing SKU "${code}": ${existing.productName}`, 'info');
+    } else {
+        showToast(`Barcode "${code}" applied to SKU field.`, 'success');
+    }
+    closeBarcodeModal();
+}
+
+// LocalStorage Persistence
+function saveToLocalStorage() {
+    localStorage.setItem('stockItems', JSON.stringify(stockItems));
+    localStorage.setItem('categories', JSON.stringify(categories));
+    localStorage.setItem('reports', JSON.stringify(reports));
+    localStorage.setItem('stockHistory', JSON.stringify(stockHistory));
+    localStorage.setItem('currentReportId', currentReportId ? currentReportId : '');
+    localStorage.setItem('isViewingReport', JSON.stringify(isViewingReport));
+    localStorage.setItem('shopName', shopNameInput.value || '');
+    localStorage.setItem('currentLanguage', currentLanguage);
+    localStorage.setItem('currency', currentCurrency);
+    localStorage.setItem('taxRate', String(taxRate));
+    localStorage.setItem('discountRate', String(discountRate));
+}
+
+function loadFromLocalStorage() {
+    try {
+        const savedStockItems = localStorage.getItem('stockItems');
+        const savedCategories = localStorage.getItem('categories');
+        const savedReports = localStorage.getItem('reports');
+        const savedHistory = localStorage.getItem('stockHistory');
+        const savedCurrentReportId = localStorage.getItem('currentReportId');
+        const savedIsViewingReport = localStorage.getItem('isViewingReport');
+        const savedShopName = localStorage.getItem('shopName');
+        const savedLang = localStorage.getItem('currentLanguage');
+        const savedCurrency = localStorage.getItem('currency');
+        const savedTaxRate = localStorage.getItem('taxRate');
+        const savedDiscountRate = localStorage.getItem('discountRate');
+        const savedAnalyticsCollapsed = localStorage.getItem('analyticsCollapsed');
+
+        if (savedStockItems) stockItems = JSON.parse(savedStockItems) || [];
+        if (savedCategories) categories = JSON.parse(savedCategories) || [];
+        if (savedReports) reports = JSON.parse(savedReports) || [];
+        if (savedHistory) stockHistory = JSON.parse(savedHistory) || [];
+        if (savedCurrentReportId && savedCurrentReportId !== 'null') currentReportId = savedCurrentReportId;
+        if (savedIsViewingReport) isViewingReport = Boolean(JSON.parse(savedIsViewingReport));
+        if (savedShopName !== null) shopNameInput.value = savedShopName;
+        if (savedLang && translations[savedLang]) currentLanguage = savedLang;
+        if (savedCurrency) currentCurrency = savedCurrency;
+        if (savedTaxRate !== null) taxRate = parseFloat(savedTaxRate) || 0;
+        if (savedDiscountRate !== null) discountRate = parseFloat(savedDiscountRate) || 0;
+
+        if (savedAnalyticsCollapsed === 'true') {
+            analyticsBody.style.display = 'none';
+            toggleAnalyticsBtn.innerHTML = '<i class="fas fa-chevron-down"></i>';
+        }
+    } catch (e) {
+        // Ignore malformed storage entries safely
+    }
+}
+
+// Handle window resize
+window.addEventListener('resize', () => {
+    if (window.innerWidth > 768) {
+        sidebar.classList.remove('active');
+        sidebarOverlay.classList.remove('active');
+    }
+});
