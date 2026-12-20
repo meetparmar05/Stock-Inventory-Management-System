@@ -592,6 +592,21 @@ document.getElementById('confirmSaveReport').addEventListener('click', () => {
     closeSaveReportModal();
 });
 
+document.getElementById('reportName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('confirmSaveReport').click();
+    }
+});
+
+// Quick "/" shortcut to focus product search when not typing in a field
+document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        tableSearchInput.focus();
+    }
+});
+
 document.getElementById('closeReportModal').addEventListener('click', closeSaveReportModal);
 document.getElementById('cancelSaveReport').addEventListener('click', closeSaveReportModal);
 
