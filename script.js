@@ -580,6 +580,23 @@ function updateSortIndicators() {
 document.getElementById('confirmEdit').addEventListener('click', updateStockItem);
 document.getElementById('closeEditModal').addEventListener('click', closeEditModal);
 document.getElementById('cancelEdit').addEventListener('click', closeEditModal);
+editItemModal.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+        e.preventDefault();
+        updateStockItem();
+    }
+});
+
+// Quick-filter Low Stock when clicking the Low/Out Stock KPI card
+const kpiLowStockCard = document.getElementById('kpiLowStockCard');
+if (kpiLowStockCard) {
+    kpiLowStockCard.style.cursor = 'pointer';
+    kpiLowStockCard.title = 'Click to toggle Low Stock filter';
+    kpiLowStockCard.addEventListener('click', () => {
+        filterStatus.value = filterStatus.value === 'low' ? 'all' : 'low';
+        renderStockItems();
+    });
+}
 
 // Save report modal events
 document.getElementById('confirmSaveReport').addEventListener('click', () => {
