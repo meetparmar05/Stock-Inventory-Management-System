@@ -749,9 +749,7 @@ document.getElementById('manualBarcodeInput').addEventListener('keydown', (e) =>
     }
 });
 
-// Global Escape shortcut for closing modals/sidebar
-document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+function closeAllModals() {
     sidebar.classList.remove('active');
     sidebarOverlay.classList.remove('active');
     closeEditModal();
@@ -761,6 +759,22 @@ document.addEventListener('keydown', (e) => {
     document.getElementById('manageCategoriesModal').classList.remove('active');
     document.getElementById('backupModal').classList.remove('active');
     document.getElementById('historyModal').classList.remove('active');
+}
+
+// Click outside modal dialog on overlay backdrop to close
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+            closeAllModals();
+        }
+    });
+});
+
+// Global Escape shortcut for closing modals/sidebar
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeAllModals();
+    }
 });
 
 // Functions
