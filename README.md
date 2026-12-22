@@ -27,8 +27,7 @@ A modern, offline-ready **Stock & Inventory Management System** built with pure 
 ├── manifest.json                 # PWA web app manifest
 ├── sw.js                         # Service worker for offline caching
 ├── icon.svg                      # App icon & favicon
-├── .nojekyll                     # Direct static serving on GitHub Pages
-└── .github/workflows/pages.yml   # Automated GitHub Pages deployment workflow
+└── .nojekyll                     # Direct static serving on GitHub Pages
 ```
 
 ## Run Locally
