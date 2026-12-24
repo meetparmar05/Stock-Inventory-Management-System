@@ -1105,8 +1105,9 @@ function renderCategoryAnalytics() {
     const entries = Object.entries(map).sort((a, b) => b[1].value - a[1].value);
     container.innerHTML = entries.map(([cat, stat]) => {
         const pct = totalVal > 0 ? Math.round((stat.value / totalVal) * 100) : 0;
+        const isActive = filterCategory.value === cat;
         return `
-            <div class="breakdown-item">
+            <div class="breakdown-item" data-category="${escapeHtml(cat)}" style="cursor: pointer; ${isActive ? 'border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft);' : ''}" title="Click to filter table by ${escapeHtml(cat)}">
                 <div class="breakdown-top">
                     <span>${escapeHtml(cat)}</span>
                     <span>${formatMoney(stat.value)}</span>
@@ -1121,6 +1122,14 @@ function renderCategoryAnalytics() {
             </div>
         `;
     }).join('');
+
+    container.querySelectorAll('.breakdown-item[data-category]').forEach(card => {
+        card.addEventListener('click', () => {
+            const selectedCat = card.dataset.category;
+            filterCategory.value = filterCategory.value === selectedCat ? '' : selectedCat;
+            renderStockItems();
+        });
+    });
 }
 
 function renderStockItems() {
