@@ -354,6 +354,15 @@ function isExpired(item) {
     return exp < today;
 }
 
+function isExpiringSoon(item, days = 7) {
+    if (!item.expiryDate || isExpired(item)) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const exp = new Date(item.expiryDate + 'T00:00:00');
+    const diffDays = (exp - today) / (1000 * 60 * 60 * 24);
+    return diffDays >= 0 && diffDays <= days;
+}
+
 // Initialize
 document.addEventListener('DOMContentLoaded', function () {
     loadFromLocalStorage();
@@ -594,6 +603,20 @@ if (kpiLowStockCard) {
     kpiLowStockCard.title = 'Click to toggle Low Stock filter';
     kpiLowStockCard.addEventListener('click', () => {
         filterStatus.value = filterStatus.value === 'low' ? 'all' : 'low';
+        renderStockItems();
+    });
+}
+
+// Click Total Products KPI card to clear active search/category/status filters
+const kpiProductsEl = document.getElementById('kpiProducts');
+const kpiProductsCard = kpiProductsEl ? kpiProductsEl.closest('.kpi-card') : null;
+if (kpiProductsCard) {
+    kpiProductsCard.style.cursor = 'pointer';
+    kpiProductsCard.title = 'Click to reset table filters';
+    kpiProductsCard.addEventListener('click', () => {
+        tableSearchInput.value = '';
+        filterCategory.value = '';
+        filterStatus.value = 'all';
         renderStockItems();
     });
 }
@@ -1144,6 +1167,7 @@ function renderStockItems() {
         const out = isOutOfStock(item);
         const low = isLowStock(item);
         const expired = isExpired(item);
+        const expiringSoon = isExpiringSoon(item);
 
         const row = document.createElement('tr');
         row.className = 'fade-in';
@@ -1158,6 +1182,8 @@ function renderStockItems() {
         }
         if (expired) {
             statusBadge += `<span class="status-badge expired"><i class="fas fa-calendar-xmark"></i> Expired</span>`;
+        } else if (expiringSoon) {
+            statusBadge += `<span class="status-badge low"><i class="fas fa-hourglass-half"></i> Expiring Soon</span>`;
         }
 
         const metaPills = [];
