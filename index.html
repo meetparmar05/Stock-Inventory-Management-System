@@ -88,6 +88,9 @@
                     <button id="densityToggleBtn" class="icon-btn tooltip-bottom" title="Toggle Table Density">
                         <i class="fas fa-table-list"></i>
                     </button>
+                    <button id="shortcutsBtn" class="icon-btn tooltip-bottom" title="Keyboard Shortcuts (?)">
+                        <i class="fas fa-keyboard"></i>
+                    </button>
                     <button id="mobileMenuToggle" class="mobile-menu-toggle" title="Saved Reports">
                         <i class="fas fa-bars"></i>
                     </button>
@@ -273,6 +276,10 @@
                         <button type="button" class="btn btn-sm btn-outline" id="scanBarcodeBtn">
                             <i class="fas fa-barcode"></i> <span id="btnScanBarcode">Scan Barcode</span>
                         </button>
+                        <label class="filtered-export-toggle" title="If matching SKU or Category + Product Name already exists, add quantity to it">
+                            <input type="checkbox" id="mergeDuplicatesCheck">
+                            <span id="labelMergeDuplicates">Merge matching item</span>
+                        </label>
                         <button type="submit" class="btn btn-primary" id="addStockBtn" style="margin-left: auto;">
                             <i class="fas fa-plus"></i> Add Stock
                         </button>
@@ -367,7 +374,12 @@
                         <option value="in">In Stock</option>
                         <option value="low">Low Stock</option>
                         <option value="out">Out of Stock</option>
+                        <option value="expiring">Expiring Soon</option>
+                        <option value="expired">Expired</option>
                     </select>
+                    <button type="button" id="resetFiltersBtn" class="btn btn-sm btn-outline" style="display: none;">
+                        <i class="fas fa-filter-circle-xmark"></i> Reset
+                    </button>
                 </div>
 
                 <div class="table-responsive">
@@ -401,6 +413,11 @@
                     <div id="emptyState" class="empty-state">
                         <i class="fas fa-box-open"></i>
                         <p>No stock items added yet</p>
+                        <div id="emptyDemoWrap" class="empty-demo-wrap">
+                            <button type="button" id="loadDemoDataBtn" class="btn btn-sm btn-outline">
+                                <i class="fas fa-wand-magic-sparkles"></i> Load Sample Demo Data
+                            </button>
+                        </div>
                     </div>
 
                     <div class="print-footer">
@@ -712,6 +729,7 @@
                 <div id="reorderListContent" class="reorder-list-content"></div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="printReorderBtn"><i class="fas fa-print"></i> Print</button>
                 <button type="button" class="btn btn-outline" id="copyReorderBtn"><i class="fas fa-copy"></i> Copy Text</button>
                 <button type="button" class="btn btn-success" id="exportReorderExcelBtn"><i class="fas fa-file-excel"></i> Export Reorder Excel</button>
                 <button type="button" class="btn" id="closeReorderFooterBtn">Close</button>
@@ -765,6 +783,49 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn" id="closeCompareFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rename Saved Report Modal -->
+    <div class="modal-overlay" id="renameReportModal">
+        <div class="modal" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-pen"></i> Rename Saved Report</h3>
+                <button class="modal-close" id="closeRenameReportModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label for="renameReportInput">New Report Name</label>
+                    <input type="text" id="renameReportInput" class="input-control" placeholder="Enter new report name">
+                </div>
+                <input type="hidden" id="renameReportId">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="confirmRenameReport">Rename</button>
+                <button type="button" class="btn" id="cancelRenameReport">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Cheat Sheet Modal -->
+    <div class="modal-overlay" id="shortcutsModal">
+        <div class="modal" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-keyboard"></i> Keyboard Shortcuts</h3>
+                <button class="modal-close" id="closeShortcutsModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="shortcuts-list">
+                    <div class="shortcut-row"><span>Focus Product Search</span><kbd>/</kbd></div>
+                    <div class="shortcut-row"><span>Open Shortcuts Help</span><kbd>?</kbd></div>
+                    <div class="shortcut-row"><span>Quick-Add Category / Save Modal</span><kbd>Enter</kbd></div>
+                    <div class="shortcut-row"><span>Close Active Modal or Sidebar</span><kbd>Esc</kbd></div>
+                    <div class="shortcut-row"><span>Edit Any Product Row</span><kbd>Double-Click</kbd></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="closeShortcutsFooterBtn">Got it</button>
             </div>
         </div>
     </div>

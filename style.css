@@ -1849,6 +1849,7 @@ body.compact-table .action-btn {
     .table-toolbar,
     .list-header-actions,
     .bulk-actions-bar,
+    .empty-demo-wrap,
     .row-select-cb,
     #selectAllRows,
     .pdf-options,
@@ -2027,4 +2028,52 @@ body.compact-table .action-btn {
     .category-quick-add button {
         width: auto;
     }
+}
+
+/* =========================================================
+   Small UX Helpers (Pills, Demo CTA, Shortcuts Modal)
+   ========================================================= */
+
+.clickable-pill {
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.clickable-pill:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.empty-demo-wrap {
+    margin-top: 14px;
+}
+
+.shortcuts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+}
+
+.shortcut-row kbd {
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
 }
