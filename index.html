@@ -70,11 +70,23 @@
                     <button id="backButton" class="back-button">
                         <i class="fas fa-arrow-left"></i> <span id="backButtonText">Back to New Entry</span>
                     </button>
+                    <button id="quickSaleBtn" class="icon-btn tooltip-bottom" title="Quick Sale / Billing">
+                        <i class="fas fa-cash-register"></i>
+                    </button>
+                    <button id="reorderListBtn" class="icon-btn tooltip-bottom" title="Reorder / Purchase List">
+                        <i class="fas fa-clipboard-list"></i>
+                    </button>
+                    <button id="compareReportsBtn" class="icon-btn tooltip-bottom" title="Compare Saved Reports">
+                        <i class="fas fa-code-compare"></i>
+                    </button>
                     <button id="historyBtn" class="icon-btn tooltip-bottom" title="Stock Movement History">
                         <i class="fas fa-clock-rotate-left"></i>
                     </button>
                     <button id="backupBtn" class="icon-btn tooltip-bottom" title="Backup & Restore">
                         <i class="fas fa-database"></i>
+                    </button>
+                    <button id="densityToggleBtn" class="icon-btn tooltip-bottom" title="Toggle Table Density">
+                        <i class="fas fa-table-list"></i>
                     </button>
                     <button id="mobileMenuToggle" class="mobile-menu-toggle" title="Saved Reports">
                         <i class="fas fa-bars"></i>
@@ -118,6 +130,16 @@
                     <input type="number" id="discountRate" class="input-control" min="0" max="100" step="0.1" value="0"
                         placeholder="0">
                 </div>
+                <div class="input-group input-group-sm">
+                    <label for="accentColorSelect" id="labelAccentColor"><i class="fas fa-palette"></i> Accent</label>
+                    <select id="accentColorSelect" class="input-control">
+                        <option value="indigo">Indigo</option>
+                        <option value="teal">Teal</option>
+                        <option value="emerald">Emerald</option>
+                        <option value="rose">Rose</option>
+                        <option value="amber">Amber</option>
+                    </select>
+                </div>
             </div>
 
             <!-- Summary KPI Cards -->
@@ -155,6 +177,13 @@
                     <div class="kpi-info">
                         <span class="kpi-label" id="kpiCategoriesLabel">Categories</span>
                         <strong class="kpi-value" id="kpiCategories">0</strong>
+                    </div>
+                </div>
+                <div class="kpi-card kpi-success" id="kpiProfitCard" style="display: none;">
+                    <div class="kpi-icon"><i class="fas fa-chart-line"></i></div>
+                    <div class="kpi-info">
+                        <span class="kpi-label" id="kpiProfitLabel">Est. Profit</span>
+                        <strong class="kpi-value" id="kpiProfit">₹0.00</strong>
                     </div>
                 </div>
             </div>
@@ -251,6 +280,16 @@
 
                     <div class="extra-fields-panel" id="extraFieldsPanel" style="display: none;">
                         <div class="input-group input-group-sm">
+                            <label for="costPrice" id="labelCostPrice"><i class="fas fa-receipt"></i> Cost Price</label>
+                            <input type="number" id="costPrice" class="input-control" min="0" step="0.01"
+                                placeholder="Optional cost price">
+                        </div>
+                        <div class="input-group input-group-sm">
+                            <label for="productLocation" id="labelLocation"><i class="fas fa-map-marker-alt"></i> Location / Rack</label>
+                            <input type="text" id="productLocation" class="input-control"
+                                placeholder="e.g. Rack A-2">
+                        </div>
+                        <div class="input-group input-group-sm">
                             <label for="productSku" id="labelSku"><i class="fas fa-barcode"></i> SKU / Barcode</label>
                             <input type="text" id="productSku" class="input-control"
                                 placeholder="Optional SKU / Barcode">
@@ -281,10 +320,35 @@
                     <h2 class="card-title" style="margin-bottom: 0;"><i class="fas fa-list"></i> <span
                             id="stockListTitle">Stock List</span></h2>
                     <div class="list-header-actions">
+                        <label class="filtered-export-toggle" title="Apply current search & filters to Excel, PDF, and Print">
+                            <input type="checkbox" id="exportFilteredOnly">
+                            <span id="labelExportFiltered">Export filtered only</span>
+                        </label>
                         <button type="button" id="clearStockBtn" class="btn btn-sm btn-outline-danger"
                             title="Clear all current items">
                             <i class="fas fa-trash"></i> <span id="btnClearList">Clear List</span>
                         </button>
+                    </div>
+                </div>
+
+                <!-- Bulk Actions Bar -->
+                <div class="bulk-actions-bar" id="bulkActionsBar" style="display: none;">
+                    <span class="bulk-count"><strong id="bulkSelectedCount">0</strong> selected</span>
+                    <div class="bulk-controls">
+                        <select id="bulkCategorySelect" class="input-control input-sm"></select>
+                        <button type="button" id="bulkMoveCategoryBtn" class="btn btn-sm btn-outline">
+                            <i class="fas fa-folder-open"></i> Move Category
+                        </button>
+                        <div class="bulk-price-group">
+                            <input type="number" id="bulkPricePercent" class="input-control input-sm" placeholder="% e.g. 10 or -10" step="0.1" style="width: 125px;">
+                            <button type="button" id="bulkPriceAdjustBtn" class="btn btn-sm btn-outline">
+                                <i class="fas fa-percent"></i> Adjust Price
+                            </button>
+                        </div>
+                        <button type="button" id="bulkDeleteBtn" class="btn btn-sm btn-danger">
+                            <i class="fas fa-trash"></i> Delete Selected
+                        </button>
+                        <button type="button" id="bulkClearSelectionBtn" class="btn btn-sm">Clear</button>
                     </div>
                 </div>
 
@@ -316,7 +380,7 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 55px;">#</th>
+                                <th style="width: 68px;"><label class="row-cb-label"><input type="checkbox" id="selectAllRows" title="Select all visible rows"> <span>#</span></label></th>
                                 <th class="sortable" data-sort="category" id="thCategory">Category <i
                                         class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-sort="productName" id="thProduct">Product Name <i
@@ -352,6 +416,9 @@
                     </button>
                     <button type="button" id="importExcelBtn" class="btn btn-warning">
                         <i class="fas fa-file-import"></i> <span id="btnImportExcel">Import Excel/CSV</span>
+                    </button>
+                    <button type="button" id="downloadTemplateBtn" class="btn btn-outline" title="Download sample Excel import template">
+                        <i class="fas fa-file-arrow-down"></i> <span id="btnSampleTemplate">Sample Template</span>
                     </button>
                     <input type="file" id="importExcelInput" accept=".xlsx,.xls,.csv" style="display: none;">
                     <button type="button" onclick="printReport()" class="btn btn-primary">
@@ -480,6 +547,14 @@
                 <div class="input-group">
                     <label for="editPrice"><i class="fas fa-rupee-sign"></i> Price</label>
                     <input type="number" id="editPrice" class="input-control" min="0" step="0.01" required>
+                </div>
+                <div class="input-group">
+                    <label for="editCostPrice"><i class="fas fa-receipt"></i> Cost Price</label>
+                    <input type="number" id="editCostPrice" class="input-control" min="0" step="0.01" placeholder="Optional">
+                </div>
+                <div class="input-group">
+                    <label for="editLocation"><i class="fas fa-map-marker-alt"></i> Location / Rack</label>
+                    <input type="text" id="editLocation" class="input-control" placeholder="Optional">
                 </div>
                 <div class="input-group">
                     <label for="editMinStock"><i class="fas fa-bell"></i> Low Stock Alert</label>
@@ -622,6 +697,74 @@
             <div class="modal-footer">
                 <button class="btn btn-danger" id="confirmModalYes">Confirm</button>
                 <button class="btn" id="confirmModalNo">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reorder / Purchase List Modal -->
+    <div class="modal-overlay" id="reorderModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-clipboard-list"></i> <span id="modalReorderTitle">Auto Reorder / Purchase List</span></h3>
+                <button class="modal-close" id="closeReorderModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="reorderListContent" class="reorder-list-content"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="copyReorderBtn"><i class="fas fa-copy"></i> Copy Text</button>
+                <button type="button" class="btn btn-success" id="exportReorderExcelBtn"><i class="fas fa-file-excel"></i> Export Reorder Excel</button>
+                <button type="button" class="btn" id="closeReorderFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Sale / Stock-Out Billing Modal -->
+    <div class="modal-overlay" id="quickSaleModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-cash-register"></i> <span id="modalQuickSaleTitle">Quick Sale / Stock-Out</span></h3>
+                <button class="modal-close" id="closeQuickSaleModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="sale-picker-row">
+                    <select id="saleProductSelect" class="input-control" style="flex: 2;"></select>
+                    <input type="number" id="saleQtyInput" class="input-control" min="1" value="1" placeholder="Qty" style="max-width: 100px;">
+                    <button type="button" class="btn btn-primary" id="addToSaleCartBtn"><i class="fas fa-plus"></i> Add</button>
+                </div>
+                <div id="saleCartList" class="sale-cart-list"></div>
+                <div id="saleSummaryBox" class="sale-summary-box" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="printSaleReceiptBtn" disabled><i class="fas fa-print"></i> Print Receipt</button>
+                <button type="button" class="btn btn-success" id="completeSaleBtn" disabled><i class="fas fa-check"></i> Complete Sale &amp; Deduct Stock</button>
+                <button type="button" class="btn" id="closeQuickSaleFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compare Reports & Chart Modal -->
+    <div class="modal-overlay" id="compareReportsModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-code-compare"></i> <span id="modalCompareTitle">Compare Reports &amp; Visual Summary</span></h3>
+                <button class="modal-close" id="closeCompareModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="compare-selectors">
+                    <div class="input-group">
+                        <label for="compareReportA">Baseline (A)</label>
+                        <select id="compareReportA" class="input-control"></select>
+                    </div>
+                    <div class="input-group">
+                        <label for="compareReportB">Compare With (B)</label>
+                        <select id="compareReportB" class="input-control"></select>
+                    </div>
+                </div>
+                <div id="compareResultBody" class="compare-result-body"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" id="closeCompareFooterBtn">Close</button>
             </div>
         </div>
     </div>

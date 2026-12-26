@@ -14,6 +14,18 @@ let sortConfig = { key: null, direction: 'asc' };
 let confirmCallback = null;
 let html5QrCodeInstance = null;
 let isScannerRunning = false;
+let selectedItemIds = new Set();
+let saleCart = [];
+let currentAccent = 'indigo';
+let isCompactTable = false;
+
+const ACCENT_THEMES = {
+    indigo: { primary: '#4f46e5', dark: '#4338ca', soft: 'rgba(79, 70, 229, 0.12)' },
+    teal: { primary: '#0d9488', dark: '#0f766e', soft: 'rgba(13, 148, 136, 0.12)' },
+    emerald: { primary: '#059669', dark: '#047857', soft: 'rgba(5, 150, 105, 0.12)' },
+    rose: { primary: '#e11d48', dark: '#be123c', soft: 'rgba(225, 29, 72, 0.12)' },
+    amber: { primary: '#d97706', dark: '#b45309', soft: 'rgba(217, 119, 6, 0.12)' }
+};
 
 // DOM Elements
 const sidebar = document.getElementById('sidebar');
@@ -27,6 +39,12 @@ const shopNameInput = document.getElementById('shopName');
 const currencySelect = document.getElementById('currencySelect');
 const taxRateInput = document.getElementById('taxRate');
 const discountRateInput = document.getElementById('discountRate');
+const accentColorSelect = document.getElementById('accentColorSelect');
+const exportFilteredOnly = document.getElementById('exportFilteredOnly');
+const selectAllRows = document.getElementById('selectAllRows');
+const bulkActionsBar = document.getElementById('bulkActionsBar');
+const bulkSelectedCount = document.getElementById('bulkSelectedCount');
+const bulkCategorySelect = document.getElementById('bulkCategorySelect');
 const categorySelect = document.getElementById('categorySelect');
 const quickAddCategoryInput = document.getElementById('quickAddCategory');
 const quickAddCategoryBtn = document.getElementById('quickAddCategoryBtn');
@@ -289,7 +307,7 @@ function formatMoney(amount, forPdf = false) {
     return `${symbol}${num.toFixed(2)}`;
 }
 
-function showToast(message, type = 'info') {
+function showToast(message, type = 'info', onUndo = null) {
     if (!toastContainer) return;
     const iconMap = {
         success: 'fa-check-circle',
@@ -300,13 +318,62 @@ function showToast(message, type = 'info') {
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.innerHTML = `<i class="fas ${iconMap[type] || iconMap.info}"></i><span>${escapeHtml(message)}</span>`;
-    toastContainer.appendChild(toast);
 
-    setTimeout(() => {
+    let timerId = null;
+    const dismiss = () => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateX(30px)';
         setTimeout(() => toast.remove(), 250);
-    }, 3200);
+    };
+
+    if (typeof onUndo === 'function') {
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'toast-undo-btn';
+        undoBtn.textContent = 'Undo';
+        undoBtn.addEventListener('click', () => {
+            clearTimeout(timerId);
+            onUndo();
+            dismiss();
+        });
+        toast.appendChild(undoBtn);
+    }
+
+    toastContainer.appendChild(toast);
+    timerId = setTimeout(dismiss, onUndo ? 6000 : 3200);
+}
+
+function createStockSnapshot() {
+    return {
+        items: stockItems.map(i => ({ ...i })),
+        cats: [...categories]
+    };
+}
+
+function restoreStockSnapshot(snapshot, label) {
+    if (!snapshot) return;
+    stockItems = snapshot.items.map(i => ({ ...i }));
+    categories = [...snapshot.cats];
+    selectedItemIds.clear();
+    saveToLocalStorage();
+    updateCategorySelect();
+    renderStockItems();
+    logHistory('UNDO', `Undid: ${label}`);
+    showToast(`Restored: ${label}`, 'success');
+}
+
+function applyAccentColor(accentName) {
+    const theme = ACCENT_THEMES[accentName] || ACCENT_THEMES.indigo;
+    currentAccent = ACCENT_THEMES[accentName] ? accentName : 'indigo';
+    document.documentElement.style.setProperty('--primary', theme.primary);
+    document.documentElement.style.setProperty('--primary-dark', theme.dark);
+    document.documentElement.style.setProperty('--primary-soft', theme.soft);
+    if (accentColorSelect) accentColorSelect.value = currentAccent;
+}
+
+function applyTableDensity(compact) {
+    isCompactTable = Boolean(compact);
+    document.body.classList.toggle('compact-table', isCompactTable);
 }
 
 function showConfirm(message, onConfirm, title = 'Confirm Action') {
@@ -377,6 +444,8 @@ document.addEventListener('DOMContentLoaded', function () {
     currencySelect.value = currentCurrency;
     taxRateInput.value = taxRate;
     discountRateInput.value = discountRate;
+    applyAccentColor(currentAccent);
+    applyTableDensity(isCompactTable);
     changeLanguage();
 
     // Register Service Worker if served over HTTP/HTTPS
@@ -427,6 +496,17 @@ discountRateInput.addEventListener('input', () => {
     discountRate = Math.max(0, Math.min(100, parseFloat(discountRateInput.value) || 0));
     saveToLocalStorage();
     renderStockItems();
+});
+
+accentColorSelect.addEventListener('change', () => {
+    applyAccentColor(accentColorSelect.value);
+    saveToLocalStorage();
+});
+
+document.getElementById('densityToggleBtn').addEventListener('click', () => {
+    applyTableDensity(!isCompactTable);
+    saveToLocalStorage();
+    showToast(isCompactTable ? 'Compact table view enabled.' : 'Comfortable table view enabled.', 'info');
 });
 
 // Sidebar toggle
@@ -505,6 +585,9 @@ stockForm.addEventListener('submit', function (event) {
     const quantity = parseInt(document.getElementById('quantity').value, 10);
     const price = parseFloat(document.getElementById('price').value);
     const unit = document.getElementById('unitSelect').value || 'pcs';
+    const costPriceRaw = document.getElementById('costPrice').value;
+    const costPrice = costPriceRaw !== '' ? Math.max(0, parseFloat(costPriceRaw)) : null;
+    const location = document.getElementById('productLocation').value.trim();
     const sku = document.getElementById('productSku').value.trim();
     const minStockVal = document.getElementById('minStock').value;
     const minStock = minStockVal !== '' ? Math.max(0, parseInt(minStockVal, 10)) : null;
@@ -523,6 +606,8 @@ stockForm.addEventListener('submit', function (event) {
 
     addStockItem(category, productName, quantity, price, {
         unit,
+        costPrice,
+        location,
         sku,
         minStock,
         supplier,
@@ -670,22 +755,131 @@ updateReportBtn.addEventListener('click', () => {
     showToast(`Report "${reports[idx].name}" updated.`, 'success');
 });
 
-// Clear current stock list
+// Clear current stock list (with Undo)
 document.getElementById('clearStockBtn').addEventListener('click', () => {
     if (stockItems.length === 0) {
         showToast(t('noItems'), 'info');
         return;
     }
     showConfirm(t('confirmClearList'), () => {
+        const snapshot = createStockSnapshot();
         const count = stockItems.length;
         stockItems = [];
+        selectedItemIds.clear();
         saveToLocalStorage();
         logHistory('CLEAR', `Cleared ${count} item(s) from stock list`);
         renderStockItems();
         checkEmptyState();
-        showToast('Stock list cleared.', 'info');
+        showToast(`Cleared ${count} item(s).`, 'info', () => restoreStockSnapshot(snapshot, 'Clear List'));
     });
 });
+
+// Bulk Actions listeners
+selectAllRows.addEventListener('change', () => {
+    const displayed = getFilteredAndSortedItems();
+    if (selectAllRows.checked) {
+        displayed.forEach(item => selectedItemIds.add(item.id));
+    } else {
+        displayed.forEach(item => selectedItemIds.delete(item.id));
+    }
+    renderStockItems();
+});
+
+document.getElementById('bulkClearSelectionBtn').addEventListener('click', () => {
+    selectedItemIds.clear();
+    renderStockItems();
+});
+
+document.getElementById('bulkDeleteBtn').addEventListener('click', () => {
+    if (selectedItemIds.size === 0) return;
+    const count = selectedItemIds.size;
+    showConfirm(`Delete ${count} selected item(s)?`, () => {
+        const snapshot = createStockSnapshot();
+        stockItems = stockItems.filter(i => !selectedItemIds.has(i.id));
+        selectedItemIds.clear();
+        saveToLocalStorage();
+        logHistory('DELETE', `Bulk deleted ${count} item(s)`);
+        renderStockItems();
+        showToast(`Deleted ${count} item(s).`, 'info', () => restoreStockSnapshot(snapshot, 'Bulk Delete'));
+    });
+});
+
+document.getElementById('bulkMoveCategoryBtn').addEventListener('click', () => {
+    const targetCat = bulkCategorySelect.value;
+    if (!targetCat || selectedItemIds.size === 0) {
+        showToast('Select a target category.', 'warning');
+        return;
+    }
+    let moved = 0;
+    stockItems.forEach(item => {
+        if (selectedItemIds.has(item.id)) {
+            item.category = targetCat;
+            moved++;
+        }
+    });
+    saveToLocalStorage();
+    logHistory('EDIT', `Moved ${moved} item(s) to "${targetCat}"`);
+    renderStockItems();
+    showToast(`Moved ${moved} item(s) to "${targetCat}".`, 'success');
+});
+
+document.getElementById('bulkPriceAdjustBtn').addEventListener('click', () => {
+    const pct = parseFloat(document.getElementById('bulkPricePercent').value);
+    if (isNaN(pct) || pct === 0 || selectedItemIds.size === 0) {
+        showToast('Enter a valid percentage (e.g. 10 or -10).', 'warning');
+        return;
+    }
+    const snapshot = createStockSnapshot();
+    let updated = 0;
+    stockItems.forEach(item => {
+        if (selectedItemIds.has(item.id)) {
+            item.price = Math.max(0, Number((Number(item.price) * (1 + pct / 100)).toFixed(2)));
+            updated++;
+        }
+    });
+    document.getElementById('bulkPricePercent').value = '';
+    saveToLocalStorage();
+    logHistory('EDIT', `Adjusted price by ${pct > 0 ? '+' : ''}${pct}% on ${updated} item(s)`);
+    renderStockItems();
+    showToast(`Adjusted price on ${updated} item(s).`, 'success', () => restoreStockSnapshot(snapshot, 'Bulk Price Adjust'));
+});
+
+// Download Sample Template listener
+document.getElementById('downloadTemplateBtn').addEventListener('click', downloadSampleTemplate);
+
+// Reorder List modal listeners
+document.getElementById('reorderListBtn').addEventListener('click', openReorderModal);
+document.getElementById('closeReorderModal').addEventListener('click', () => {
+    document.getElementById('reorderModal').classList.remove('active');
+});
+document.getElementById('closeReorderFooterBtn').addEventListener('click', () => {
+    document.getElementById('reorderModal').classList.remove('active');
+});
+document.getElementById('copyReorderBtn').addEventListener('click', copyReorderText);
+document.getElementById('exportReorderExcelBtn').addEventListener('click', exportReorderExcel);
+
+// Quick Sale modal listeners
+document.getElementById('quickSaleBtn').addEventListener('click', openQuickSaleModal);
+document.getElementById('closeQuickSaleModal').addEventListener('click', () => {
+    document.getElementById('quickSaleModal').classList.remove('active');
+});
+document.getElementById('closeQuickSaleFooterBtn').addEventListener('click', () => {
+    document.getElementById('quickSaleModal').classList.remove('active');
+});
+document.getElementById('addToSaleCartBtn').addEventListener('click', addToSaleCart);
+document.getElementById('completeSaleBtn').addEventListener('click', completeQuickSale);
+document.getElementById('printSaleReceiptBtn').addEventListener('click', printSaleReceipt);
+
+// Compare Reports modal listeners
+document.getElementById('compareReportsBtn').addEventListener('click', openCompareReportsModal);
+document.getElementById('closeCompareModal').addEventListener('click', () => {
+    document.getElementById('compareReportsModal').classList.remove('active');
+});
+document.getElementById('closeCompareFooterBtn').addEventListener('click', () => {
+    document.getElementById('compareReportsModal').classList.remove('active');
+});
+document.getElementById('compareReportA').addEventListener('change', renderReportComparison);
+document.getElementById('compareReportB').addEventListener('change', renderReportComparison);
 
 // Confirm dialog modal listeners
 document.getElementById('confirmModalYes').addEventListener('click', () => {
@@ -782,6 +976,9 @@ function closeAllModals() {
     document.getElementById('manageCategoriesModal').classList.remove('active');
     document.getElementById('backupModal').classList.remove('active');
     document.getElementById('historyModal').classList.remove('active');
+    document.getElementById('reorderModal').classList.remove('active');
+    document.getElementById('quickSaleModal').classList.remove('active');
+    document.getElementById('compareReportsModal').classList.remove('active');
 }
 
 // Click outside modal dialog on overlay backdrop to close
@@ -897,6 +1094,9 @@ function updateCategorySelect() {
     categorySelect.innerHTML = `<option value="">${t('selectCategory')}</option>`;
     editCategory.innerHTML = '';
     filterCategory.innerHTML = `<option value="">${t('allCategories')}</option>`;
+    if (bulkCategorySelect) {
+        bulkCategorySelect.innerHTML = `<option value="">Move to category...</option>`;
+    }
 
     categories.forEach(category => {
         const opt1 = document.createElement('option');
@@ -913,6 +1113,13 @@ function updateCategorySelect() {
         opt3.value = category;
         opt3.textContent = category;
         filterCategory.appendChild(opt3);
+
+        if (bulkCategorySelect) {
+            const opt4 = document.createElement('option');
+            opt4.value = category;
+            opt4.textContent = category;
+            bulkCategorySelect.appendChild(opt4);
+        }
     });
 
     if (categories.includes(prevSelected)) categorySelect.value = prevSelected;
@@ -1006,7 +1213,9 @@ function addStockItem(category, productName, quantity, price, extra = {}) {
         productName,
         quantity: Number(quantity),
         price: Number(price),
+        costPrice: (extra.costPrice !== undefined && extra.costPrice !== null && extra.costPrice !== '') ? Number(extra.costPrice) : null,
         unit: extra.unit || 'pcs',
+        location: extra.location || '',
         sku: extra.sku || '',
         minStock: (extra.minStock !== undefined && extra.minStock !== null && extra.minStock !== '') ? Number(extra.minStock) : null,
         supplier: extra.supplier || '',
@@ -1019,6 +1228,22 @@ function addStockItem(category, productName, quantity, price, extra = {}) {
     logHistory('ADD', `Added ${newItem.quantity} ${newItem.unit} of "${newItem.productName}" (${newItem.category})`);
     renderStockItems();
     checkEmptyState();
+}
+
+function duplicateStockItem(id) {
+    const item = stockItems.find(i => i.id === id);
+    if (!item) return;
+    const copy = {
+        ...item,
+        id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+        productName: `${item.productName} (Copy)`
+    };
+    const idx = stockItems.findIndex(i => i.id === id);
+    stockItems.splice(idx + 1, 0, copy);
+    saveToLocalStorage();
+    logHistory('ADD', `Duplicated "${item.productName}"`);
+    renderStockItems();
+    showToast(`Duplicated "${item.productName}".`, 'success');
 }
 
 function adjustQuantity(id, delta) {
@@ -1050,6 +1275,7 @@ function getFilteredAndSortedItems() {
                 item.category,
                 item.productName,
                 item.sku,
+                item.location,
                 item.supplier,
                 item.notes
             ].filter(Boolean).join(' ').toLowerCase();
@@ -1100,6 +1326,21 @@ function updateDashboardSummary() {
     document.getElementById('kpiValue').textContent = formatMoney(grandTotal);
     document.getElementById('kpiLowStock').textContent = lowOrOutCount;
     document.getElementById('kpiCategories').textContent = categories.length;
+
+    const profitCard = document.getElementById('kpiProfitCard');
+    const itemsWithCost = stockItems.filter(i => i.costPrice !== null && i.costPrice !== undefined && i.costPrice !== '');
+    if (profitCard) {
+        if (itemsWithCost.length > 0) {
+            const estProfit = itemsWithCost.reduce((sum, i) => {
+                const qty = Number(i.quantity) || 0;
+                return sum + qty * ((Number(i.price) || 0) - (Number(i.costPrice) || 0));
+            }, 0);
+            document.getElementById('kpiProfit').textContent = formatMoney(estProfit);
+            profitCard.style.display = 'flex';
+        } else {
+            profitCard.style.display = 'none';
+        }
+    }
 
     const lowCard = document.getElementById('kpiLowStockCard');
     lowCard.classList.toggle('kpi-alert', lowOrOutCount > 0);
@@ -1155,6 +1396,36 @@ function renderCategoryAnalytics() {
     });
 }
 
+function updateBulkSelectionUI(displayedItems) {
+    // Prune stale IDs that no longer exist
+    const validIds = new Set(stockItems.map(i => i.id));
+    selectedItemIds.forEach(id => {
+        if (!validIds.has(id)) selectedItemIds.delete(id);
+    });
+
+    if (bulkActionsBar) {
+        if (selectedItemIds.size > 0) {
+            bulkSelectedCount.textContent = selectedItemIds.size;
+            bulkActionsBar.style.display = 'flex';
+        } else {
+            bulkActionsBar.style.display = 'none';
+        }
+    }
+
+    if (selectAllRows) {
+        const visibleIds = displayedItems.map(i => i.id);
+        const allChecked = visibleIds.length > 0 && visibleIds.every(id => selectedItemIds.has(id));
+        selectAllRows.checked = allChecked;
+        selectAllRows.indeterminate = !allChecked && visibleIds.some(id => selectedItemIds.has(id));
+    }
+}
+
+function toggleRowSelection(id, checked) {
+    if (checked) selectedItemIds.add(id);
+    else selectedItemIds.delete(id);
+    updateBulkSelectionUI(getFilteredAndSortedItems());
+}
+
 function renderStockItems() {
     stockTable.innerHTML = '';
     const displayedItems = getFilteredAndSortedItems();
@@ -1186,14 +1457,24 @@ function renderStockItems() {
             statusBadge += `<span class="status-badge low"><i class="fas fa-hourglass-half"></i> Expiring Soon</span>`;
         }
 
+        if (item.costPrice !== null && item.costPrice !== undefined && item.costPrice !== '') {
+            const cost = Number(item.costPrice) || 0;
+            const unitProfit = price - cost;
+            const marginPct = price > 0 ? Math.round((unitProfit / price) * 100) : 0;
+            statusBadge += `<span class="status-badge profit" title="Cost: ${formatMoney(cost)}"><i class="fas fa-chart-line"></i> ${unitProfit >= 0 ? '+' : ''}${formatMoney(unitProfit)} (${marginPct}%)</span>`;
+        }
+
         const metaPills = [];
         if (item.sku) metaPills.push(`<span class="meta-pill"><i class="fas fa-barcode"></i> ${escapeHtml(item.sku)}</span>`);
+        if (item.location) metaPills.push(`<span class="meta-pill"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(item.location)}</span>`);
         if (item.supplier) metaPills.push(`<span class="meta-pill"><i class="fas fa-truck"></i> ${escapeHtml(item.supplier)}</span>`);
         if (item.expiryDate) metaPills.push(`<span class="meta-pill"><i class="fas fa-calendar"></i> ${escapeHtml(item.expiryDate)}</span>`);
         if (item.notes) metaPills.push(`<span class="meta-pill"><i class="fas fa-sticky-note"></i> ${escapeHtml(item.notes)}</span>`);
 
+        const isChecked = selectedItemIds.has(item.id) ? 'checked' : '';
+
         row.innerHTML = `
-            <td>${index + 1}</td>
+            <td><label class="row-cb-label"><input type="checkbox" class="row-select-cb" ${isChecked} onchange="toggleRowSelection('${item.id}', this.checked)"> <span>${index + 1}</span></label></td>
             <td>${escapeHtml(item.category)}</td>
             <td>
                 <div><strong>${escapeHtml(item.productName)}</strong>${statusBadge}</div>
@@ -1214,6 +1495,10 @@ function renderStockItems() {
                     <i class="fas fa-edit"></i>
                     <span class="tooltiptext">${escapeHtml(t('edit'))}</span>
                 </button>
+                <button type="button" class="action-btn action-btn-duplicate tooltip" onclick="duplicateStockItem('${item.id}')">
+                    <i class="fas fa-copy"></i>
+                    <span class="tooltiptext">${escapeHtml(t('duplicate'))}</span>
+                </button>
                 <button type="button" class="action-btn action-btn-delete tooltip" onclick="deleteStockItem('${item.id}')">
                     <i class="fas fa-trash-alt"></i>
                     <span class="tooltiptext">${escapeHtml(t('delete'))}</span>
@@ -1222,6 +1507,8 @@ function renderStockItems() {
         `;
         stockTable.appendChild(row);
     });
+
+    updateBulkSelectionUI(displayedItems);
 
     // Render summary footer
     if (displayedItems.length > 0) {
@@ -1276,12 +1563,14 @@ function deleteStockItem(id) {
     if (!item) return;
 
     showConfirm(t('confirmDelete'), () => {
+        const snapshot = createStockSnapshot();
         stockItems = stockItems.filter(i => i.id !== id);
+        selectedItemIds.delete(id);
         saveToLocalStorage();
         logHistory('DELETE', `Deleted "${item.productName}" (${item.quantity} ${item.unit || 'pcs'})`);
         renderStockItems();
         checkEmptyState();
-        showToast(`Deleted "${item.productName}".`, 'info');
+        showToast(`Deleted "${item.productName}".`, 'info', () => restoreStockSnapshot(snapshot, `Delete ${item.productName}`));
     });
 }
 
@@ -1298,6 +1587,8 @@ function openEditModal(id) {
     document.getElementById('editQuantity').value = item.quantity;
     document.getElementById('editUnit').value = item.unit || 'pcs';
     document.getElementById('editPrice').value = item.price;
+    document.getElementById('editCostPrice').value = (item.costPrice !== null && item.costPrice !== undefined) ? item.costPrice : '';
+    document.getElementById('editLocation').value = item.location || '';
     document.getElementById('editMinStock').value = (item.minStock !== null && item.minStock !== undefined) ? item.minStock : '';
     document.getElementById('editSku').value = item.sku || '';
     document.getElementById('editSupplier').value = item.supplier || '';
@@ -1320,6 +1611,9 @@ function updateStockItem() {
     const quantity = parseInt(document.getElementById('editQuantity').value, 10);
     const unit = document.getElementById('editUnit').value || 'pcs';
     const price = parseFloat(document.getElementById('editPrice').value);
+    const costPriceRaw = document.getElementById('editCostPrice').value;
+    const costPrice = costPriceRaw !== '' ? Math.max(0, parseFloat(costPriceRaw)) : null;
+    const location = document.getElementById('editLocation').value.trim();
     const minStockRaw = document.getElementById('editMinStock').value;
     const minStock = minStockRaw !== '' ? Math.max(0, parseInt(minStockRaw, 10)) : null;
     const sku = document.getElementById('editSku').value.trim();
@@ -1341,6 +1635,8 @@ function updateStockItem() {
             quantity,
             unit,
             price,
+            costPrice,
+            location,
             minStock,
             sku,
             supplier,
@@ -1439,6 +1735,10 @@ function renderReports() {
             </div>
             <span class="report-item-date">${escapeHtml(report.date)} · ${itemCount} item(s)</span>
         `;
+        li.addEventListener('click', (e) => {
+            if (e.target.closest('.report-actions')) return;
+            loadReport(report.id);
+        });
         reportList.appendChild(li);
     });
 }
@@ -1546,8 +1846,16 @@ function deleteReport(id) {
     });
 }
 
+function getExportItems() {
+    if (exportFilteredOnly && exportFilteredOnly.checked) {
+        return getFilteredAndSortedItems();
+    }
+    return stockItems;
+}
+
 function printReport() {
-    if (stockItems.length === 0) {
+    const itemsToPrint = getExportItems();
+    if (itemsToPrint.length === 0) {
         showToast(t('noItems'), 'warning');
         return;
     }
@@ -1564,7 +1872,8 @@ function printReport() {
 }
 
 function exportToExcel() {
-    if (stockItems.length === 0) {
+    const itemsToExport = getExportItems();
+    if (itemsToExport.length === 0) {
         showToast(t('noItems'), 'warning');
         return;
     }
@@ -1585,16 +1894,18 @@ function exportToExcel() {
             t('quantity'),
             t('unit'),
             `${t('price')} (${currentCurrency})`,
+            'Cost Price',
             `${t('total')} (${currentCurrency})`,
             'SKU / Barcode',
             'Min Stock',
+            'Location',
             'Supplier',
             'Expiry Date',
             'Notes'
         ]
     ];
 
-    stockItems.forEach((item, index) => {
+    itemsToExport.forEach((item, index) => {
         const qty = Number(item.quantity) || 0;
         const price = Number(item.price) || 0;
         const total = (qty * price).toFixed(2);
@@ -1605,31 +1916,65 @@ function exportToExcel() {
             qty,
             item.unit || 'pcs',
             price.toFixed(2),
+            item.costPrice !== null && item.costPrice !== undefined ? Number(item.costPrice).toFixed(2) : '',
             total,
             item.sku || '',
             item.minStock !== null && item.minStock !== undefined ? item.minStock : '',
+            item.location || '',
             item.supplier || '',
             item.expiryDate || '',
             item.notes || ''
         ]);
     });
 
-    const fin = calculateFinancials(stockItems);
+    const fin = calculateFinancials(itemsToExport);
     data.push([]);
-    data.push(['', '', 'Subtotal', fin.totalUnits, '', '', fin.subtotal.toFixed(2)]);
+    data.push(['', '', 'Subtotal', fin.totalUnits, '', '', '', fin.subtotal.toFixed(2)]);
     if (discountRate > 0) {
-        data.push(['', '', `Discount (${discountRate}%)`, '', '', '', `-${fin.discountAmt.toFixed(2)}`]);
+        data.push(['', '', `Discount (${discountRate}%)`, '', '', '', '', `-${fin.discountAmt.toFixed(2)}`]);
     }
     if (taxRate > 0) {
-        data.push(['', '', `Tax / GST (${taxRate}%)`, '', '', '', `+${fin.taxAmt.toFixed(2)}`]);
+        data.push(['', '', `Tax / GST (${taxRate}%)`, '', '', '', '', `+${fin.taxAmt.toFixed(2)}`]);
     }
-    data.push(['', '', 'Grand Total', '', '', '', fin.grandTotal.toFixed(2)]);
+    data.push(['', '', 'Grand Total', '', '', '', '', fin.grandTotal.toFixed(2)]);
 
     const ws = XLSX.utils.aoa_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Stock");
     XLSX.writeFile(wb, `${shopName}_Stock_${formattedDate}.xlsx`);
     showToast('Excel report exported.', 'success');
+}
+
+function downloadSampleTemplate() {
+    const headers = [
+        'Category', 'Product Name', 'Quantity', 'Unit', 'Price',
+        'Cost Price', 'SKU / Barcode', 'Min Stock', 'Location', 'Supplier', 'Expiry Date', 'Notes'
+    ];
+    const sampleRow = [
+        'Electronics', 'Wireless Mouse', 25, 'pcs', 499,
+        350, 'SKU-1001', 5, 'Rack A-2', 'LogiTech Distributors', '', 'Sample item'
+    ];
+
+    if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Template');
+        XLSX.writeFile(wb, 'Stock_Import_Template.xlsx');
+        showToast('Sample Excel template downloaded.', 'success');
+        return;
+    }
+
+    const csv = [headers.join(','), sampleRow.join(',')].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Stock_Import_Template.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Sample CSV template downloaded.', 'success');
 }
 
 function importFromExcel(file) {
@@ -1680,11 +2025,14 @@ function importFromExcel(file) {
 
                 const category = String(getField(['category', 'વર્ગ', 'श्रेणी']) || 'General').trim();
                 const quantity = parseInt(getField(['quantity', 'qty', 'જથ્થો', 'मात्रा']), 10);
-                const price = parseFloat(getField(['price', 'rate', 'cost', 'કિંમત', 'मूल्य']));
+                const price = parseFloat(getField(['price', 'rate', 'કિંમત', 'मूल्य']));
 
                 if (isNaN(quantity) || quantity < 0 || isNaN(price) || price < 0) return;
 
+                const costRaw = getField(['cost price', 'costprice', 'cost']);
+                const costPrice = costRaw !== '' && !isNaN(parseFloat(costRaw)) ? Math.max(0, parseFloat(costRaw)) : null;
                 const unit = String(getField(['unit', 'એકમ', 'इकाई']) || 'pcs').trim();
+                const location = String(getField(['location', 'rack', 'shelf', 'bin']) || '').trim();
                 const sku = String(getField(['sku', 'barcode']) || '').trim();
                 const minStockRaw = getField(['min stock', 'minstock', 'alert']);
                 const minStock = minStockRaw !== '' && !isNaN(parseInt(minStockRaw, 10)) ? parseInt(minStockRaw, 10) : null;
@@ -1700,6 +2048,8 @@ function importFromExcel(file) {
                     quantity,
                     unit,
                     price,
+                    costPrice,
+                    location,
                     minStock,
                     sku,
                     supplier,
@@ -1725,7 +2075,8 @@ function importFromExcel(file) {
 }
 
 function exportToPDF() {
-    if (stockItems.length === 0) {
+    const itemsToExport = getExportItems();
+    if (itemsToExport.length === 0) {
         showToast(t('noItems'), 'warning');
         return;
     }
@@ -1776,7 +2127,7 @@ function exportToPDF() {
     doc.setFontSize(10);
     doc.text(`Language: ${currentLanguage.toUpperCase()}`, doc.internal.pageSize.width - 20, 10, { align: 'right' });
 
-    const tableData = stockItems.map((item, index) => {
+    const tableData = itemsToExport.map((item, index) => {
         const qty = Number(item.quantity) || 0;
         const price = Number(item.price) || 0;
         const total = qty * price;
@@ -1823,7 +2174,7 @@ function exportToPDF() {
     });
 
     // Summary block after table
-    const fin = calculateFinancials(stockItems);
+    const fin = calculateFinancials(itemsToExport);
     let y = (doc.lastAutoTable?.finalY || 40) + 8;
     const rightX = doc.internal.pageSize.width - 14;
     if (y > doc.internal.pageSize.height - 35) {
@@ -1833,7 +2184,7 @@ function exportToPDF() {
 
     doc.setFontSize(10);
     doc.setTextColor(40, 40, 40);
-    doc.text(`Total Items: ${stockItems.length}   |   Total Qty: ${fin.totalUnits}`, 14, y);
+    doc.text(`Total Items: ${itemsToExport.length}   |   Total Qty: ${fin.totalUnits}`, 14, y);
     doc.text(`Subtotal: ${formatMoney(fin.subtotal, true)}`, rightX, y, { align: 'right' });
 
     if (discountRate > 0) {
@@ -2051,6 +2402,351 @@ function applyScannedBarcode(code) {
     closeBarcodeModal();
 }
 
+// =========================================================
+// Auto Reorder / Purchase List
+// =========================================================
+
+function getReorderItems() {
+    return stockItems
+        .filter(item => isLowStock(item) || isOutOfStock(item))
+        .map(item => {
+            const target = item.minStock ? Math.max(1, Number(item.minStock) * 2) : 10;
+            const suggestedQty = Math.max(1, target - (Number(item.quantity) || 0));
+            return {
+                ...item,
+                suggestedQty,
+                supplierGroup: (item.supplier || '').trim() || 'Unspecified Supplier'
+            };
+        });
+}
+
+function openReorderModal() {
+    const container = document.getElementById('reorderListContent');
+    const items = getReorderItems();
+
+    if (items.length === 0) {
+        container.innerHTML = `<p class="muted-text" style="text-align:center; padding: 24px;">All stock items are above their low-stock thresholds.</p>`;
+    } else {
+        const grouped = {};
+        items.forEach(item => {
+            if (!grouped[item.supplierGroup]) grouped[item.supplierGroup] = [];
+            grouped[item.supplierGroup].push(item);
+        });
+
+        container.innerHTML = Object.entries(grouped).map(([supplier, list]) => `
+            <div class="reorder-group">
+                <div class="reorder-group-header">
+                    <span><i class="fas fa-truck"></i> ${escapeHtml(supplier)}</span>
+                    <span>${list.length} item(s)</span>
+                </div>
+                ${list.map(it => `
+                    <div class="reorder-row">
+                        <div>
+                            <strong>${escapeHtml(it.productName)}</strong>
+                            <span class="muted-text">(${escapeHtml(it.category)})</span>
+                            ${it.sku ? `<span class="meta-pill">${escapeHtml(it.sku)}</span>` : ''}
+                        </div>
+                        <div style="text-align:right;">
+                            <span class="status-badge ${isOutOfStock(it) ? 'out' : 'low'}">Current: ${it.quantity} ${escapeHtml(it.unit || 'pcs')}</span>
+                            <span class="unit-badge" style="margin-left:6px;">Order: +${it.suggestedQty} ${escapeHtml(it.unit || 'pcs')}</span>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `).join('');
+    }
+    document.getElementById('reorderModal').classList.add('active');
+}
+
+function copyReorderText() {
+    const items = getReorderItems();
+    if (items.length === 0) {
+        showToast('No items need reordering.', 'info');
+        return;
+    }
+    const shopName = shopNameInput.value || 'Stock Management';
+    const lines = [`*${shopName} — Reorder List (${new Date().toLocaleDateString()})*`, ''];
+    items.forEach((it, i) => {
+        lines.push(`${i + 1}. ${it.productName} (${it.supplierGroup}) — Current: ${it.quantity} ${it.unit || 'pcs'} | Reorder: +${it.suggestedQty}`);
+    });
+    const text = lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Reorder list copied to clipboard.', 'success');
+        }).catch(() => {
+            showToast('Could not copy automatically.', 'warning');
+        });
+    } else {
+        showToast('Clipboard not supported in this browser.', 'warning');
+    }
+}
+
+function exportReorderExcel() {
+    const items = getReorderItems();
+    if (items.length === 0) {
+        showToast('No items need reordering.', 'info');
+        return;
+    }
+    if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded.', 'error');
+        return;
+    }
+    const data = [['Supplier', 'Category', 'Product Name', 'SKU', 'Current Qty', 'Min Stock', 'Suggested Reorder', 'Unit']];
+    items.forEach(it => {
+        data.push([
+            it.supplierGroup,
+            it.category,
+            it.productName,
+            it.sku || '',
+            it.quantity,
+            it.minStock !== null && it.minStock !== undefined ? it.minStock : '',
+            it.suggestedQty,
+            it.unit || 'pcs'
+        ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ReorderList');
+    XLSX.writeFile(wb, `Reorder_List_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    showToast('Reorder Excel exported.', 'success');
+}
+
+// =========================================================
+// Quick Sale / Stock-Out Billing
+// =========================================================
+
+function openQuickSaleModal() {
+    saleCart = [];
+    const select = document.getElementById('saleProductSelect');
+    select.innerHTML = '';
+    const available = stockItems.filter(i => Number(i.quantity) > 0);
+    if (available.length === 0) {
+        select.innerHTML = '<option value="">No in-stock items available</option>';
+    } else {
+        available.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = `${item.productName} (${item.quantity} ${item.unit || 'pcs'} @ ${formatMoney(item.price)})`;
+            select.appendChild(opt);
+        });
+    }
+    document.getElementById('saleQtyInput').value = 1;
+    renderSaleCart();
+    document.getElementById('quickSaleModal').classList.add('active');
+}
+
+function addToSaleCart() {
+    const id = document.getElementById('saleProductSelect').value;
+    const qty = parseInt(document.getElementById('saleQtyInput').value, 10);
+    const item = stockItems.find(i => i.id === id);
+    if (!item) {
+        showToast('Select an in-stock product.', 'warning');
+        return;
+    }
+    if (isNaN(qty) || qty <= 0) {
+        showToast('Enter a valid quantity.', 'warning');
+        return;
+    }
+    const existing = saleCart.find(c => c.id === id);
+    const currentInCart = existing ? existing.qty : 0;
+    if (currentInCart + qty > Number(item.quantity)) {
+        showToast(`Only ${item.quantity} ${item.unit || 'pcs'} available in stock.`, 'warning');
+        return;
+    }
+    if (existing) {
+        existing.qty += qty;
+    } else {
+        saleCart.push({
+            id: item.id,
+            productName: item.productName,
+            price: Number(item.price) || 0,
+            unit: item.unit || 'pcs',
+            qty
+        });
+    }
+    renderSaleCart();
+}
+
+function removeFromSaleCart(id) {
+    saleCart = saleCart.filter(c => c.id !== id);
+    renderSaleCart();
+}
+
+function renderSaleCart() {
+    const list = document.getElementById('saleCartList');
+    const summaryBox = document.getElementById('saleSummaryBox');
+    const completeBtn = document.getElementById('completeSaleBtn');
+    const printBtn = document.getElementById('printSaleReceiptBtn');
+
+    if (saleCart.length === 0) {
+        list.innerHTML = `<p class="muted-text" style="text-align:center; padding: 18px;">Add items above to build a quick sale / stock-out receipt.</p>`;
+        summaryBox.style.display = 'none';
+        completeBtn.disabled = true;
+        printBtn.disabled = true;
+        return;
+    }
+
+    list.innerHTML = saleCart.map(c => `
+        <div class="sale-cart-row">
+            <div>
+                <strong>${escapeHtml(c.productName)}</strong>
+                <span class="muted-text">(${c.qty} ${escapeHtml(c.unit)} × ${formatMoney(c.price)})</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <strong>${formatMoney(c.qty * c.price)}</strong>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFromSaleCart('${c.id}')"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+    `).join('');
+
+    const subtotal = saleCart.reduce((sum, c) => sum + c.qty * c.price, 0);
+    const disc = subtotal * ((Number(discountRate) || 0) / 100);
+    const tax = Math.max(0, subtotal - disc) * ((Number(taxRate) || 0) / 100);
+    const total = Math.max(0, subtotal - disc) + tax;
+
+    summaryBox.innerHTML = `
+        <span>Total Items: ${saleCart.reduce((s, c) => s + c.qty, 0)}</span>
+        <span>Payable Total: ${formatMoney(total)}</span>
+    `;
+    summaryBox.style.display = 'flex';
+    completeBtn.disabled = false;
+    printBtn.disabled = false;
+}
+
+function completeQuickSale() {
+    if (saleCart.length === 0) return;
+    const snapshot = createStockSnapshot();
+    let totalSold = 0;
+
+    saleCart.forEach(c => {
+        const item = stockItems.find(i => i.id === c.id);
+        if (item) {
+            item.quantity = Math.max(0, Number(item.quantity) - c.qty);
+            totalSold += c.qty;
+        }
+    });
+
+    const subtotal = saleCart.reduce((sum, c) => sum + c.qty * c.price, 0);
+    saveToLocalStorage();
+    logHistory('STOCK_OUT', `Quick Sale completed: ${totalSold} unit(s), value ${formatMoney(subtotal)}`);
+    renderStockItems();
+    document.getElementById('quickSaleModal').classList.remove('active');
+    showToast(`Sale completed (${totalSold} units deducted).`, 'success', () => restoreStockSnapshot(snapshot, 'Quick Sale'));
+}
+
+function printSaleReceipt() {
+    if (saleCart.length === 0) return;
+    const shop = shopNameInput.value || 'Stock Management';
+    const subtotal = saleCart.reduce((sum, c) => sum + c.qty * c.price, 0);
+    const disc = subtotal * ((Number(discountRate) || 0) / 100);
+    const tax = Math.max(0, subtotal - disc) * ((Number(taxRate) || 0) / 100);
+    const grand = Math.max(0, subtotal - disc) + tax;
+
+    const rowsHtml = saleCart.map((c, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(c.productName)}</td>
+            <td style="text-align:center;">${c.qty} ${escapeHtml(c.unit)}</td>
+            <td style="text-align:right;">${formatMoney(c.price)}</td>
+            <td style="text-align:right;">${formatMoney(c.qty * c.price)}</td>
+        </tr>
+    `).join('');
+
+    const win = window.open('', '_blank', 'width=640,height=720');
+    if (!win) {
+        showToast('Popup blocked — allow popups to print receipt.', 'warning');
+        return;
+    }
+    win.document.write(`<!DOCTYPE html><html><head><title>Receipt - ${escapeHtml(shop)}</title>
+        <style>body{font-family:sans-serif;padding:24px;color:#111}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;font-size:14px}th{background:#f4f4f4}.totals{text-align:right;font-size:15px}</style>
+        </head><body>
+        <h2>${escapeHtml(shop)}</h2>
+        <div>Sale Receipt · ${new Date().toLocaleString()}</div>
+        <table><thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+        <div class="totals">
+            <div>Subtotal: ${formatMoney(subtotal)}</div>
+            ${discountRate > 0 ? `<div>Discount (${discountRate}%): -${formatMoney(disc)}</div>` : ''}
+            ${taxRate > 0 ? `<div>Tax (${taxRate}%): +${formatMoney(tax)}</div>` : ''}
+            <h3>Grand Total: ${formatMoney(grand)}</h3>
+        </div>
+        <script>window.onload=function(){window.print();}</script></body></html>`);
+    win.document.close();
+}
+
+// =========================================================
+// Compare Reports & Visual Summary
+// =========================================================
+
+function openCompareReportsModal() {
+    const selA = document.getElementById('compareReportA');
+    const selB = document.getElementById('compareReportB');
+    const options = [
+        `<option value="__current__">Current Stock List (${stockItems.length} items)</option>`,
+        ...reports.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${escapeHtml(r.date)})</option>`)
+    ];
+    selA.innerHTML = options.join('');
+    selB.innerHTML = options.join('');
+    if (reports.length >= 1) {
+        selA.value = reports[0].id;
+        selB.value = reports.length >= 2 ? reports[1].id : '__current__';
+    }
+    renderReportComparison();
+    document.getElementById('compareReportsModal').classList.add('active');
+}
+
+function getSnapshotItems(key) {
+    if (key === '__current__') return { name: 'Current Stock List', items: stockItems };
+    const rep = reports.find(r => r.id === key);
+    return rep ? { name: rep.name, items: rep.items || [] } : { name: 'Unknown', items: [] };
+}
+
+function renderReportComparison() {
+    const body = document.getElementById('compareResultBody');
+    const snapA = getSnapshotItems(document.getElementById('compareReportA').value);
+    const snapB = getSnapshotItems(document.getElementById('compareReportB').value);
+
+    const calc = (items) => ({
+        count: items.length,
+        qty: items.reduce((s, i) => s + (Number(i.quantity) || 0), 0),
+        val: items.reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.price) || 0), 0)
+    });
+
+    const a = calc(snapA.items);
+    const b = calc(snapB.items);
+    const diffCount = b.count - a.count;
+    const diffQty = b.qty - a.qty;
+    const diffVal = b.val - a.val;
+    const maxVal = Math.max(a.val, b.val, 1);
+
+    const fmtDiff = (num, isMoney = false) => {
+        const cls = num > 0 ? 'diff-pos' : num < 0 ? 'diff-neg' : '';
+        const sign = num > 0 ? '+' : '';
+        const text = isMoney ? formatMoney(num) : String(num);
+        return `<span class="${cls}">${sign}${text}</span>`;
+    };
+
+    body.innerHTML = `
+        <div class="compare-grid">
+            <div class="compare-stat"><span>Items (${escapeHtml(snapA.name)} → ${escapeHtml(snapB.name)})</span><strong>${a.count} → ${b.count} (${fmtDiff(diffCount)})</strong></div>
+            <div class="compare-stat"><span>Total Qty Change</span><strong>${a.qty} → ${b.qty} (${fmtDiff(diffQty)})</strong></div>
+            <div class="compare-stat"><span>Stock Value Change</span><strong>${formatMoney(a.val)} → ${formatMoney(b.val)} (${fmtDiff(diffVal, true)})</strong></div>
+        </div>
+        <div class="compare-chart">
+            <strong>Visual Stock Value Comparison</strong>
+            <div class="compare-bar-row">
+                <span class="compare-bar-label">${escapeHtml(snapA.name)}</span>
+                <div class="compare-bar-track"><div class="compare-bar-fill" style="width:${Math.round((a.val / maxVal) * 100)}%;"></div></div>
+                <span>${formatMoney(a.val)}</span>
+            </div>
+            <div class="compare-bar-row">
+                <span class="compare-bar-label">${escapeHtml(snapB.name)}</span>
+                <div class="compare-bar-track"><div class="compare-bar-fill" style="width:${Math.round((b.val / maxVal) * 100)}%; background: var(--success);"></div></div>
+                <span>${formatMoney(b.val)}</span>
+            </div>
+        </div>
+    `;
+}
+
 // LocalStorage Persistence
 function saveToLocalStorage() {
     localStorage.setItem('stockItems', JSON.stringify(stockItems));
@@ -2064,6 +2760,8 @@ function saveToLocalStorage() {
     localStorage.setItem('currency', currentCurrency);
     localStorage.setItem('taxRate', String(taxRate));
     localStorage.setItem('discountRate', String(discountRate));
+    localStorage.setItem('accentColor', currentAccent);
+    localStorage.setItem('tableDensity', isCompactTable ? 'compact' : 'comfortable');
 }
 
 function loadFromLocalStorage() {
@@ -2080,6 +2778,8 @@ function loadFromLocalStorage() {
         const savedTaxRate = localStorage.getItem('taxRate');
         const savedDiscountRate = localStorage.getItem('discountRate');
         const savedAnalyticsCollapsed = localStorage.getItem('analyticsCollapsed');
+        const savedAccent = localStorage.getItem('accentColor');
+        const savedDensity = localStorage.getItem('tableDensity');
 
         if (savedStockItems) stockItems = JSON.parse(savedStockItems) || [];
         if (savedCategories) categories = JSON.parse(savedCategories) || [];
@@ -2092,6 +2792,8 @@ function loadFromLocalStorage() {
         if (savedCurrency) currentCurrency = savedCurrency;
         if (savedTaxRate !== null) taxRate = parseFloat(savedTaxRate) || 0;
         if (savedDiscountRate !== null) discountRate = parseFloat(savedDiscountRate) || 0;
+        if (savedAccent && ACCENT_THEMES[savedAccent]) currentAccent = savedAccent;
+        if (savedDensity === 'compact') isCompactTable = true;
 
         if (savedAnalyticsCollapsed === 'true') {
             analyticsBody.style.display = 'none';
