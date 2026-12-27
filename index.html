@@ -70,29 +70,41 @@
                     <button id="backButton" class="back-button">
                         <i class="fas fa-arrow-left"></i> <span id="backButtonText">Back to New Entry</span>
                     </button>
-                    <button id="quickSaleBtn" class="icon-btn tooltip-bottom" title="Quick Sale / Billing">
-                        <i class="fas fa-cash-register"></i>
+                    <button id="uiModeToggleBtn" class="labeled-header-btn mode-pill-btn" title="Switch between Simple Easy View and Full Pro View">
+                        <i class="fas fa-wand-magic-sparkles"></i> <span id="uiModeLabel">Simple View</span>
                     </button>
-                    <button id="reorderListBtn" class="icon-btn tooltip-bottom" title="Reorder / Purchase List">
-                        <i class="fas fa-clipboard-list"></i>
+                    <button id="guideBtn" class="labeled-header-btn" title="How to Use (3 Easy Steps)">
+                        <i class="fas fa-circle-question"></i> <span id="labelNavGuide">Help</span>
                     </button>
-                    <button id="compareReportsBtn" class="icon-btn tooltip-bottom" title="Compare Saved Reports">
-                        <i class="fas fa-code-compare"></i>
+                    <button id="quickSaleBtn" class="labeled-header-btn" title="Quick Sale / Billing">
+                        <i class="fas fa-cash-register"></i> <span id="labelNavSell">Sell</span>
                     </button>
-                    <button id="historyBtn" class="icon-btn tooltip-bottom" title="Stock Movement History">
-                        <i class="fas fa-clock-rotate-left"></i>
+                    <button id="reorderListBtn" class="labeled-header-btn" title="Low Stock / Order List">
+                        <i class="fas fa-clipboard-list"></i> <span id="labelNavOrder">Order List</span>
                     </button>
-                    <button id="backupBtn" class="icon-btn tooltip-bottom" title="Backup & Restore">
-                        <i class="fas fa-database"></i>
+                    <button id="compareReportsBtn" class="labeled-header-btn pro-only" title="Compare Saved Reports">
+                        <i class="fas fa-code-compare"></i> <span id="labelNavCompare">Compare</span>
                     </button>
-                    <button id="densityToggleBtn" class="icon-btn tooltip-bottom" title="Toggle Table Density">
-                        <i class="fas fa-table-list"></i>
+                    <button id="historyBtn" class="labeled-header-btn pro-only" title="Stock Movement History">
+                        <i class="fas fa-clock-rotate-left"></i> <span id="labelNavHistory">History</span>
                     </button>
-                    <button id="shortcutsBtn" class="icon-btn tooltip-bottom" title="Keyboard Shortcuts (?)">
-                        <i class="fas fa-keyboard"></i>
+                    <button id="backupBtn" class="labeled-header-btn pro-only" title="Backup & Restore">
+                        <i class="fas fa-database"></i> <span id="labelNavBackup">Backup</span>
                     </button>
-                    <button id="mobileMenuToggle" class="mobile-menu-toggle" title="Saved Reports">
-                        <i class="fas fa-bars"></i>
+                    <button id="largeTextBtn" class="labeled-header-btn" title="Toggle Big Text & Easy Read View">
+                        <i class="fas fa-text-height"></i> <span id="labelNavBigText">Big Text</span>
+                    </button>
+                    <button id="soundToggleBtn" class="labeled-header-btn pro-only" title="Toggle Sound Chime">
+                        <i class="fas fa-volume-high"></i> <span id="labelNavSound">Sound</span>
+                    </button>
+                    <button id="densityToggleBtn" class="labeled-header-btn pro-only" title="Toggle Table Density">
+                        <i class="fas fa-table-list"></i> <span id="labelNavCompact">Compact</span>
+                    </button>
+                    <button id="shortcutsBtn" class="labeled-header-btn pro-only" title="Keyboard Shortcuts (?)">
+                        <i class="fas fa-keyboard"></i> <span id="labelNavKeys">Keys</span>
+                    </button>
+                    <button id="mobileMenuToggle" class="labeled-header-btn" title="Saved Reports">
+                        <i class="fas fa-bars"></i> <span id="labelNavReports">Reports</span>
                     </button>
                     <button id="themeToggle" class="theme-toggle" title="Toggle theme">
                         <i class="fas fa-moon"></i>
@@ -123,17 +135,17 @@
                         <option value="AED">AED</option>
                     </select>
                 </div>
-                <div class="input-group input-group-xs">
+                <div class="input-group input-group-xs pro-only">
                     <label for="taxRate" id="labelTaxRate"><i class="fas fa-percent"></i> Tax / GST (%)</label>
                     <input type="number" id="taxRate" class="input-control" min="0" max="100" step="0.1" value="0"
                         placeholder="0">
                 </div>
-                <div class="input-group input-group-xs">
+                <div class="input-group input-group-xs pro-only">
                     <label for="discountRate" id="labelDiscountRate"><i class="fas fa-tags"></i> Discount (%)</label>
                     <input type="number" id="discountRate" class="input-control" min="0" max="100" step="0.1" value="0"
                         placeholder="0">
                 </div>
-                <div class="input-group input-group-sm">
+                <div class="input-group input-group-sm pro-only">
                     <label for="accentColorSelect" id="labelAccentColor"><i class="fas fa-palette"></i> Accent</label>
                     <select id="accentColorSelect" class="input-control">
                         <option value="indigo">Indigo</option>
@@ -143,6 +155,18 @@
                         <option value="amber">Amber</option>
                     </select>
                 </div>
+            </div>
+
+            <!-- Simple Mode Quick Guide Strip -->
+            <div class="simple-guide-banner" id="simpleGuideBanner" style="display: none;">
+                <div class="simple-guide-steps">
+                    <span><strong>1.</strong> <span id="simpleStep1">Pick a Category</span></span>
+                    <span><strong>2.</strong> <span id="simpleStep2">Type or Speak Item, Qty &amp; Price</span></span>
+                    <span><strong>3.</strong> <span id="simpleStep3">Use - / + or Sell / WhatsApp</span></span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" id="openGuideFromBannerBtn">
+                    <i class="fas fa-circle-question"></i> <span id="btnSeeGuide">Full Guide</span>
+                </button>
             </div>
 
             <!-- Summary KPI Cards -->
@@ -175,7 +199,7 @@
                         <strong class="kpi-value" id="kpiLowStock">0</strong>
                     </div>
                 </div>
-                <div class="kpi-card kpi-secondary">
+                <div class="kpi-card kpi-secondary pro-only" id="kpiCategoriesCard">
                     <div class="kpi-icon"><i class="fas fa-tags"></i></div>
                     <div class="kpi-info">
                         <span class="kpi-label" id="kpiCategoriesLabel">Categories</span>
@@ -192,7 +216,7 @@
             </div>
 
             <!-- Category Analytics Breakdown -->
-            <div class="card fade-in analytics-card" id="analyticsCard">
+            <div class="card fade-in analytics-card pro-only" id="analyticsCard">
                 <div class="card-header-row">
                     <h2 class="card-title" style="margin-bottom: 0;">
                         <i class="fas fa-chart-pie"></i> <span id="analyticsTitle">Category Breakdown</span>
@@ -218,7 +242,7 @@
                         <div class="category-select-title">
                             <i class="fas fa-tag"></i> <span id="labelCategorySection">Category Selection</span>
                         </div>
-                        <button type="button" id="manageCategoriesBtn" class="btn btn-sm btn-outline">
+                        <button type="button" id="manageCategoriesBtn" class="btn btn-sm btn-outline pro-only">
                             <i class="fas fa-sliders-h"></i> <span id="btnManageCategories">Manage Categories</span>
                         </button>
                     </div>
@@ -228,6 +252,7 @@
                             <i class="fas fa-plus"></i> Add
                         </button>
                     </div>
+                    <div class="preset-categories-row" id="presetCategoriesRow"></div>
                 </div>
 
                 <form id="stockForm" class="stock-form">
@@ -240,8 +265,13 @@
                         </div>
                         <div class="input-group">
                             <label for="productName" id="labelProduct"><i class="fas fa-box"></i> Product Name</label>
-                            <input type="text" id="productName" class="input-control" placeholder="Product Name"
-                                required>
+                            <div class="input-with-voice">
+                                <input type="text" id="productName" class="input-control" placeholder="Product Name"
+                                    required>
+                                <button type="button" id="voiceAddProductBtn" class="voice-btn" title="Speak Product Name">
+                                    <i class="fas fa-microphone"></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="input-group input-group-sm">
                             <label for="quantity" id="labelQuantity"><i class="fas fa-cubes"></i> Quantity</label>
@@ -263,20 +293,38 @@
                         </div>
                         <div class="input-group input-group-sm">
                             <label for="price" id="labelPrice"><i class="fas fa-rupee-sign"></i> Price</label>
-                            <input type="number" id="price" class="input-control" placeholder="Price" min="0"
-                                step="0.01" required>
+                            <div class="input-with-voice">
+                                <input type="number" id="price" class="input-control" placeholder="Price" min="0"
+                                    step="0.01" required>
+                                <button type="button" id="packCalcToggleBtn" class="voice-btn" title="Pack Price Calculator (Box Price ÷ Pieces)">
+                                    <i class="fas fa-calculator"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Price × Qty Preview & Optional Pack Calculator -->
+                    <div class="live-form-bar">
+                        <span id="liveItemPreview" class="live-item-preview" style="display: none;"></span>
+                        <div id="packCalcPanel" class="pack-calc-panel" style="display: none;">
+                            <span class="muted-text"><strong id="packCalcTitle">Box / Pack Helper:</strong></span>
+                            <input type="number" id="packTotalPrice" class="input-control input-sm" min="0" step="0.01" placeholder="Box Price (e.g. 120)">
+                            <span>÷</span>
+                            <input type="number" id="packUnitCount" class="input-control input-sm" min="1" step="1" placeholder="Pieces (e.g. 12)">
+                            <button type="button" id="applyPackCalcBtn" class="btn btn-sm btn-primary">Set Unit Price</button>
                         </div>
                     </div>
 
                     <div class="stock-form-actions">
-                        <button type="button" class="btn btn-sm btn-outline" id="toggleExtraFieldsBtn">
+                        <button type="button" class="btn btn-sm btn-outline pro-only" id="toggleExtraFieldsBtn">
                             <i class="fas fa-sliders"></i> <span id="btnMoreDetails">More Details (SKU, Alert,
                                 Supplier)</span>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline" id="scanBarcodeBtn">
+                        <button type="button" class="btn btn-sm btn-outline pro-only" id="scanBarcodeBtn">
                             <i class="fas fa-barcode"></i> <span id="btnScanBarcode">Scan Barcode</span>
                         </button>
-                        <label class="filtered-export-toggle" title="If matching SKU or Category + Product Name already exists, add quantity to it">
+                        <label class="filtered-export-toggle pro-only"
+                            title="If matching SKU or Category + Product Name already exists, add quantity to it">
                             <input type="checkbox" id="mergeDuplicatesCheck">
                             <span id="labelMergeDuplicates">Merge matching item</span>
                         </label>
@@ -292,9 +340,9 @@
                                 placeholder="Optional cost price">
                         </div>
                         <div class="input-group input-group-sm">
-                            <label for="productLocation" id="labelLocation"><i class="fas fa-map-marker-alt"></i> Location / Rack</label>
-                            <input type="text" id="productLocation" class="input-control"
-                                placeholder="e.g. Rack A-2">
+                            <label for="productLocation" id="labelLocation"><i class="fas fa-map-marker-alt"></i>
+                                Location / Rack</label>
+                            <input type="text" id="productLocation" class="input-control" placeholder="e.g. Rack A-2">
                         </div>
                         <div class="input-group input-group-sm">
                             <label for="productSku" id="labelSku"><i class="fas fa-barcode"></i> SKU / Barcode</label>
@@ -327,7 +375,8 @@
                     <h2 class="card-title" style="margin-bottom: 0;"><i class="fas fa-list"></i> <span
                             id="stockListTitle">Stock List</span></h2>
                     <div class="list-header-actions">
-                        <label class="filtered-export-toggle" title="Apply current search & filters to Excel, PDF, and Print">
+                        <label class="filtered-export-toggle pro-only"
+                            title="Apply current search & filters to Excel, PDF, and Print">
                             <input type="checkbox" id="exportFilteredOnly">
                             <span id="labelExportFiltered">Export filtered only</span>
                         </label>
@@ -351,7 +400,8 @@
                             <i class="fas fa-folder-open"></i> Move Category
                         </button>
                         <div class="bulk-price-group">
-                            <input type="number" id="bulkPricePercent" class="input-control input-sm" placeholder="% e.g. 10 or -10" step="0.1" style="width: 125px;">
+                            <input type="number" id="bulkPricePercent" class="input-control input-sm"
+                                placeholder="% e.g. 10 or -10" step="0.1" style="width: 125px;">
                             <button type="button" id="bulkPriceAdjustBtn" class="btn btn-sm btn-outline">
                                 <i class="fas fa-percent"></i> Adjust Price
                             </button>
@@ -369,6 +419,9 @@
                         <i class="fas fa-search"></i>
                         <input type="text" id="tableSearchInput" class="input-control"
                             placeholder="Search product, SKU, supplier...">
+                        <button type="button" id="voiceSearchBtn" class="voice-btn toolbar-voice-btn" title="Speak to Search">
+                            <i class="fas fa-microphone"></i>
+                        </button>
                     </div>
                     <select id="filterCategory" class="input-control toolbar-select">
                         <option value="">All Categories</option>
@@ -396,7 +449,9 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 68px;"><label class="row-cb-label"><input type="checkbox" id="selectAllRows" title="Select all visible rows"> <span>#</span></label></th>
+                                <th style="width: 68px;"><label class="row-cb-label"><input type="checkbox"
+                                            id="selectAllRows" title="Select all visible rows"> <span>#</span></label>
+                                </th>
                                 <th class="sortable" data-sort="category" id="thCategory">Category <i
                                         class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-sort="productName" id="thProduct">Product Name <i
@@ -432,20 +487,24 @@
                 </div>
 
                 <div class="export-options">
-                    <button type="button" onclick="exportToExcel()" class="btn btn-success">
+                    <button type="button" id="whatsappStockBtn" class="btn btn-whatsapp">
+                        <i class="fab fa-whatsapp"></i> <span id="btnWhatsappStock">Share on WhatsApp</span>
+                    </button>
+                    <button type="button" onclick="exportToExcel()" class="btn btn-success pro-only">
                         <i class="fas fa-file-excel"></i> <span id="btnExcel">Export to Excel</span>
                     </button>
-                    <button type="button" id="importExcelBtn" class="btn btn-warning">
-                        <i class="fas fa-file-import"></i> <span id="btnImportExcel">Import Excel/CSV</span>
+                    <button type="button" id="importExcelBtn" class="btn btn-warning pro-only">
+                        <i class="fas fa-file-import"></i> <span id="btnImportExcel">Upload Excel</span>
                     </button>
-                    <button type="button" id="downloadTemplateBtn" class="btn btn-outline" title="Download sample Excel import template">
+                    <button type="button" id="downloadTemplateBtn" class="btn btn-outline pro-only"
+                        title="Download sample Excel import template">
                         <i class="fas fa-file-arrow-down"></i> <span id="btnSampleTemplate">Sample Template</span>
                     </button>
                     <input type="file" id="importExcelInput" accept=".xlsx,.xls,.csv" style="display: none;">
                     <button type="button" onclick="printReport()" class="btn btn-primary">
                         <i class="fas fa-print"></i> <span id="btnPrint">Print Report</span>
                     </button>
-                    <button type="button" onclick="togglePdfOptions()" class="btn btn-danger">
+                    <button type="button" onclick="togglePdfOptions()" class="btn btn-danger pro-only">
                         <i class="fas fa-file-pdf"></i> <span id="btnPDF">Export to PDF</span>
                     </button>
                     <button type="button" onclick="saveReport()" class="btn btn-info">
@@ -571,7 +630,8 @@
                 </div>
                 <div class="input-group">
                     <label for="editCostPrice"><i class="fas fa-receipt"></i> Cost Price</label>
-                    <input type="number" id="editCostPrice" class="input-control" min="0" step="0.01" placeholder="Optional">
+                    <input type="number" id="editCostPrice" class="input-control" min="0" step="0.01"
+                        placeholder="Optional">
                 </div>
                 <div class="input-group">
                     <label for="editLocation"><i class="fas fa-map-marker-alt"></i> Location / Rack</label>
@@ -726,16 +786,21 @@
     <div class="modal-overlay" id="reorderModal">
         <div class="modal modal-lg">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-clipboard-list"></i> <span id="modalReorderTitle">Auto Reorder / Purchase List</span></h3>
+                <h3 class="modal-title"><i class="fas fa-clipboard-list"></i> <span id="modalReorderTitle">Auto Reorder
+                        / Purchase List</span></h3>
                 <button class="modal-close" id="closeReorderModal">&times;</button>
             </div>
             <div class="modal-body">
                 <div id="reorderListContent" class="reorder-list-content"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" id="printReorderBtn"><i class="fas fa-print"></i> Print</button>
-                <button type="button" class="btn btn-outline" id="copyReorderBtn"><i class="fas fa-copy"></i> Copy Text</button>
-                <button type="button" class="btn btn-success" id="exportReorderExcelBtn"><i class="fas fa-file-excel"></i> Export Reorder Excel</button>
+                <button type="button" class="btn btn-whatsapp" id="whatsappReorderBtn"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                <button type="button" class="btn btn-outline" id="printReorderBtn"><i class="fas fa-print"></i>
+                    Print</button>
+                <button type="button" class="btn btn-outline" id="copyReorderBtn"><i class="fas fa-copy"></i> Copy
+                    Text</button>
+                <button type="button" class="btn btn-success" id="exportReorderExcelBtn"><i
+                        class="fas fa-file-excel"></i> Export Reorder Excel</button>
                 <button type="button" class="btn" id="closeReorderFooterBtn">Close</button>
             </div>
         </div>
@@ -745,21 +810,27 @@
     <div class="modal-overlay" id="quickSaleModal">
         <div class="modal modal-lg">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-cash-register"></i> <span id="modalQuickSaleTitle">Quick Sale / Stock-Out</span></h3>
+                <h3 class="modal-title"><i class="fas fa-cash-register"></i> <span id="modalQuickSaleTitle">Quick Sale /
+                        Stock-Out</span></h3>
                 <button class="modal-close" id="closeQuickSaleModal">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="sale-picker-row">
                     <select id="saleProductSelect" class="input-control" style="flex: 2;"></select>
-                    <input type="number" id="saleQtyInput" class="input-control" min="1" value="1" placeholder="Qty" style="max-width: 100px;">
-                    <button type="button" class="btn btn-primary" id="addToSaleCartBtn"><i class="fas fa-plus"></i> Add</button>
+                    <input type="number" id="saleQtyInput" class="input-control" min="1" value="1" placeholder="Qty"
+                        style="max-width: 100px;">
+                    <button type="button" class="btn btn-primary" id="addToSaleCartBtn"><i class="fas fa-plus"></i>
+                        Add</button>
                 </div>
                 <div id="saleCartList" class="sale-cart-list"></div>
                 <div id="saleSummaryBox" class="sale-summary-box" style="display: none;"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline" id="printSaleReceiptBtn" disabled><i class="fas fa-print"></i> Print Receipt</button>
-                <button type="button" class="btn btn-success" id="completeSaleBtn" disabled><i class="fas fa-check"></i> Complete Sale &amp; Deduct Stock</button>
+                <button type="button" class="btn btn-whatsapp" id="whatsappSaleBtn" disabled><i class="fab fa-whatsapp"></i> WhatsApp Bill</button>
+                <button type="button" class="btn btn-outline" id="printSaleReceiptBtn" disabled><i
+                        class="fas fa-print"></i> Print Receipt</button>
+                <button type="button" class="btn btn-success" id="completeSaleBtn" disabled><i class="fas fa-check"></i>
+                    Complete Sale &amp; Deduct Stock</button>
                 <button type="button" class="btn" id="closeQuickSaleFooterBtn">Close</button>
             </div>
         </div>
@@ -769,7 +840,8 @@
     <div class="modal-overlay" id="compareReportsModal">
         <div class="modal modal-lg">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-code-compare"></i> <span id="modalCompareTitle">Compare Reports &amp; Visual Summary</span></h3>
+                <h3 class="modal-title"><i class="fas fa-code-compare"></i> <span id="modalCompareTitle">Compare Reports
+                        &amp; Visual Summary</span></h3>
                 <button class="modal-close" id="closeCompareModal">&times;</button>
             </div>
             <div class="modal-body">
@@ -830,6 +902,22 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" id="closeShortcutsFooterBtn">Got it</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Beginner Step-by-Step Guide Modal -->
+    <div class="modal-overlay" id="guideModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-circle-question"></i> <span id="guideModalTitle">How to Use This App (3 Easy Steps)</span></h3>
+                <button class="modal-close" id="closeGuideModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="guide-cards" id="guideCardsBody"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="closeGuideFooterBtn">OK, Got It</button>
             </div>
         </div>
     </div>

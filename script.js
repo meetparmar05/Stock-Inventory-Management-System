@@ -18,6 +18,15 @@ let selectedItemIds = new Set();
 let saleCart = [];
 let currentAccent = 'indigo';
 let isCompactTable = false;
+let currentUiMode = 'pro';
+let isLargeText = false;
+let isSoundEnabled = true;
+
+const PRESET_CATEGORIES = {
+    en: ['Kirana / Grocery', 'Dairy', 'Snacks', 'Beverages', 'Electronics', 'Medicines', 'Stationery', 'Hardware'],
+    gu: ['કરિયાણું', 'ડેરી', 'નાસ્તો', 'પીણાં', 'ઇલેક્ટ્રોનિક્સ', 'દવાઓ', 'સ્ટેશનરી', 'હાર્ડવેર'],
+    hi: ['किराना', 'डेयरी', 'नाश्ता', 'पेय पदार्थ', 'इलेक्ट्रॉनिक्स', 'दवाइयाँ', 'स्टेशनरी', 'हार्डवेयर']
+};
 
 const ACCENT_THEMES = {
     indigo: { primary: '#4f46e5', dark: '#4338ca', soft: 'rgba(79, 70, 229, 0.12)' },
@@ -445,13 +454,16 @@ document.addEventListener('DOMContentLoaded', function () {
     checkEmptyState();
     updateViewingUI();
 
-    // Set initial language
+    // Set initial language & UI preferences
     document.getElementById('language').value = currentLanguage;
     currencySelect.value = currentCurrency;
     taxRateInput.value = taxRate;
     discountRateInput.value = discountRate;
     applyAccentColor(currentAccent);
     applyTableDensity(isCompactTable);
+    applyUiMode(currentUiMode);
+    applyLargeTextMode(isLargeText);
+    applySoundSetting(isSoundEnabled);
     changeLanguage();
 
     // Register Service Worker if served over HTTP/HTTPS (auto-refresh once when an updated SW activates)
@@ -523,6 +535,26 @@ document.getElementById('densityToggleBtn').addEventListener('click', () => {
     applyTableDensity(!isCompactTable);
     saveToLocalStorage();
     showToast(isCompactTable ? 'Compact table view enabled.' : 'Comfortable table view enabled.', 'info');
+});
+
+document.getElementById('uiModeToggleBtn').addEventListener('click', () => {
+    const next = currentUiMode === 'simple' ? 'pro' : 'simple';
+    applyUiMode(next);
+    saveToLocalStorage();
+    showToast(next === 'simple' ? 'Simple Easy View enabled.' : 'Full Pro View enabled.', 'info');
+});
+
+document.getElementById('largeTextBtn').addEventListener('click', () => {
+    applyLargeTextMode(!isLargeText);
+    saveToLocalStorage();
+    showToast(isLargeText ? 'Big Text mode enabled.' : 'Standard text size restored.', 'info');
+});
+
+document.getElementById('soundToggleBtn').addEventListener('click', () => {
+    applySoundSetting(!isSoundEnabled);
+    saveToLocalStorage();
+    if (isSoundEnabled) playFeedbackBeep(740, 0.07);
+    showToast(isSoundEnabled ? 'Sound chime enabled.' : 'Sound chime muted.', 'info');
 });
 
 // Sidebar toggle
@@ -634,12 +666,57 @@ stockForm.addEventListener('submit', function (event) {
     stockForm.reset();
     document.getElementById('unitSelect').value = 'pcs';
     categorySelect.value = category;
+    updateLiveItemPreview();
     document.getElementById('productName').focus();
+    playFeedbackBeep(680, 0.08);
     if (outcome === 'merged') {
         showToast(`Merged +${quantity} ${unit} into existing "${productName}".`, 'success');
     } else {
         showToast(`Added "${productName}" (${quantity} ${unit}).`, 'success');
     }
+});
+
+// Live preview & Pack Calculator
+document.getElementById('quantity').addEventListener('input', updateLiveItemPreview);
+document.getElementById('price').addEventListener('input', updateLiveItemPreview);
+document.getElementById('unitSelect').addEventListener('change', updateLiveItemPreview);
+
+document.getElementById('packCalcToggleBtn').addEventListener('click', () => {
+    const panel = document.getElementById('packCalcPanel');
+    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+});
+
+document.getElementById('applyPackCalcBtn').addEventListener('click', () => {
+    const totalPack = parseFloat(document.getElementById('packTotalPrice').value);
+    const units = parseFloat(document.getElementById('packUnitCount').value);
+    if (isNaN(totalPack) || totalPack < 0 || isNaN(units) || units <= 0) {
+        showToast('Enter valid pack price and piece count.', 'warning');
+        return;
+    }
+    const unitPrice = (totalPack / units).toFixed(2);
+    document.getElementById('price').value = unitPrice;
+    document.getElementById('packCalcPanel').style.display = 'none';
+    updateLiveItemPreview();
+    showToast(`Set unit price to ${formatMoney(unitPrice)}.`, 'success');
+});
+
+// Voice Input buttons
+document.getElementById('voiceAddProductBtn').addEventListener('click', (e) => {
+    startVoiceInput('productName', e.currentTarget, (spoken) => {
+        const match = spoken.match(/^(.+?)\s+(\d+)\s+(\d+(?:\.\d+)?)$/);
+        if (match) {
+            document.getElementById('productName').value = match[1].trim();
+            document.getElementById('quantity').value = match[2];
+            document.getElementById('price').value = match[3];
+            updateLiveItemPreview();
+        }
+    });
+});
+
+document.getElementById('voiceSearchBtn').addEventListener('click', (e) => {
+    startVoiceInput('tableSearchInput', e.currentTarget, () => {
+        renderStockItems();
+    });
 });
 
 // Sidebar Search functionality
@@ -764,6 +841,21 @@ document.getElementById('resetFiltersBtn').addEventListener('click', () => {
     filterStatus.value = 'all';
     renderStockItems();
 });
+
+// Guide Modal events
+document.getElementById('guideBtn').addEventListener('click', openGuideModal);
+document.getElementById('openGuideFromBannerBtn').addEventListener('click', openGuideModal);
+document.getElementById('closeGuideModal').addEventListener('click', () => {
+    document.getElementById('guideModal').classList.remove('active');
+});
+document.getElementById('closeGuideFooterBtn').addEventListener('click', () => {
+    document.getElementById('guideModal').classList.remove('active');
+});
+
+// WhatsApp Share buttons
+document.getElementById('whatsappStockBtn').addEventListener('click', shareStockOnWhatsApp);
+document.getElementById('whatsappReorderBtn').addEventListener('click', shareReorderOnWhatsApp);
+document.getElementById('whatsappSaleBtn').addEventListener('click', shareSaleOnWhatsApp);
 
 // Load Sample Demo Data buttons (empty state + Stock List toolbar)
 document.getElementById('loadDemoDataBtn').addEventListener('click', loadDemoData);
@@ -1045,6 +1137,7 @@ function closeAllModals() {
     document.getElementById('compareReportsModal').classList.remove('active');
     document.getElementById('renameReportModal').classList.remove('active');
     document.getElementById('shortcutsModal').classList.remove('active');
+    document.getElementById('guideModal').classList.remove('active');
 }
 
 // Click outside modal dialog on overlay backdrop to close
@@ -1138,6 +1231,8 @@ function changeLanguage() {
     document.getElementById("btnExportPDF").textContent = t('generatePDF');
     document.getElementById("btnUnicodePdf").textContent = t('unicodePdf');
 
+    renderPresetCategories();
+    updateHeaderAndGuideLabels();
     renderStockItems();
     renderReports();
 }
@@ -2752,12 +2847,14 @@ function renderSaleCart() {
     const summaryBox = document.getElementById('saleSummaryBox');
     const completeBtn = document.getElementById('completeSaleBtn');
     const printBtn = document.getElementById('printSaleReceiptBtn');
+    const waBtn = document.getElementById('whatsappSaleBtn');
 
     if (saleCart.length === 0) {
         list.innerHTML = `<p class="muted-text" style="text-align:center; padding: 18px;">Add items above to build a quick sale / stock-out receipt.</p>`;
         summaryBox.style.display = 'none';
         completeBtn.disabled = true;
         printBtn.disabled = true;
+        if (waBtn) waBtn.disabled = true;
         return;
     }
 
@@ -2786,6 +2883,7 @@ function renderSaleCart() {
     summaryBox.style.display = 'flex';
     completeBtn.disabled = false;
     printBtn.disabled = false;
+    if (waBtn) waBtn.disabled = false;
 }
 
 function completeQuickSale() {
@@ -2806,6 +2904,7 @@ function completeQuickSale() {
     logHistory('STOCK_OUT', `Quick Sale completed: ${totalSold} unit(s), value ${formatMoney(subtotal)}`);
     renderStockItems();
     document.getElementById('quickSaleModal').classList.remove('active');
+    playFeedbackBeep(820, 0.09);
     showToast(`Sale completed (${totalSold} units deducted).`, 'success', () => restoreStockSnapshot(snapshot, 'Quick Sale'));
 }
 
@@ -2937,6 +3036,9 @@ function saveToLocalStorage() {
     localStorage.setItem('discountRate', String(discountRate));
     localStorage.setItem('accentColor', currentAccent);
     localStorage.setItem('tableDensity', isCompactTable ? 'compact' : 'comfortable');
+    localStorage.setItem('uiMode', currentUiMode);
+    localStorage.setItem('largeTextMode', String(isLargeText));
+    localStorage.setItem('soundEnabled', String(isSoundEnabled));
 }
 
 function loadFromLocalStorage() {
@@ -2955,6 +3057,9 @@ function loadFromLocalStorage() {
         const savedAnalyticsCollapsed = localStorage.getItem('analyticsCollapsed');
         const savedAccent = localStorage.getItem('accentColor');
         const savedDensity = localStorage.getItem('tableDensity');
+        const savedUiMode = localStorage.getItem('uiMode');
+        const savedLargeText = localStorage.getItem('largeTextMode');
+        const savedSound = localStorage.getItem('soundEnabled');
 
         if (savedStockItems) stockItems = JSON.parse(savedStockItems) || [];
         if (savedCategories) categories = JSON.parse(savedCategories) || [];
@@ -2969,6 +3074,9 @@ function loadFromLocalStorage() {
         if (savedDiscountRate !== null) discountRate = parseFloat(savedDiscountRate) || 0;
         if (savedAccent && ACCENT_THEMES[savedAccent]) currentAccent = savedAccent;
         if (savedDensity === 'compact') isCompactTable = true;
+        if (savedUiMode === 'simple' || savedUiMode === 'pro') currentUiMode = savedUiMode;
+        if (savedLargeText === 'true') isLargeText = true;
+        if (savedSound === 'false') isSoundEnabled = false;
 
         if (savedAnalyticsCollapsed === 'true') {
             analyticsBody.style.display = 'none';
@@ -3051,6 +3159,268 @@ function loadDemoData() {
 
     demoItems.forEach(d => addStockItem(d.category, d.productName, d.quantity, d.price, { ...d, merge: true }));
     showToast('Sample demo inventory loaded.', 'success', () => restoreStockSnapshot(snapshot, 'Load Demo Data'));
+}
+
+// =========================================================
+// v2.0 Beginner-Friendly Helpers: Simple/Pro, Big Text, Sound, Presets, Voice, Guide & WhatsApp
+// =========================================================
+
+function applyUiMode(mode) {
+    currentUiMode = mode === 'simple' ? 'simple' : 'pro';
+    const isSimple = currentUiMode === 'simple';
+    document.body.classList.toggle('simple-mode', isSimple);
+
+    const banner = document.getElementById('simpleGuideBanner');
+    if (banner) banner.style.display = isSimple ? 'flex' : 'none';
+
+    const btn = document.getElementById('uiModeToggleBtn');
+    const label = document.getElementById('uiModeLabel');
+    if (btn) btn.classList.toggle('active-toggle', isSimple);
+    if (label) {
+        if (currentLanguage === 'gu') label.textContent = isSimple ? 'પ્રો વ્યુ' : 'સરળ વ્યુ';
+        else if (currentLanguage === 'hi') label.textContent = isSimple ? 'प्रो व्यू' : 'सरल व्यू';
+        else label.textContent = isSimple ? 'Pro View' : 'Simple View';
+    }
+}
+
+function applyLargeTextMode(enabled) {
+    isLargeText = Boolean(enabled);
+    document.body.classList.toggle('large-text-mode', isLargeText);
+    const btn = document.getElementById('largeTextBtn');
+    if (btn) btn.classList.toggle('active-toggle', isLargeText);
+}
+
+function applySoundSetting(enabled) {
+    isSoundEnabled = Boolean(enabled);
+    const btn = document.getElementById('soundToggleBtn');
+    if (btn) {
+        btn.classList.toggle('active-toggle', isSoundEnabled);
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = isSoundEnabled ? 'fas fa-volume-high' : 'fas fa-volume-xmark';
+    }
+}
+
+function playFeedbackBeep(freq = 660, duration = 0.08) {
+    if (!isSoundEnabled) return;
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+        setTimeout(() => ctx.close().catch(() => {}), 250);
+    } catch (e) {
+        // Ignore audio context restrictions cleanly
+    }
+}
+
+function renderPresetCategories() {
+    const row = document.getElementById('presetCategoriesRow');
+    if (!row) return;
+    const list = PRESET_CATEGORIES[currentLanguage] || PRESET_CATEGORIES.en;
+    const labelMap = {
+        en: 'Quick Tap:',
+        gu: 'ઝડપી વર્ગ:',
+        hi: 'तुरंत श्रेणी:'
+    };
+    const prefix = `<span class="muted-text" style="font-size:0.8rem;font-weight:600;">${escapeHtml(labelMap[currentLanguage] || labelMap.en)}</span>`;
+    row.innerHTML = prefix + list.map(cat => `
+        <button type="button" class="preset-chip ${categorySelect.value === cat ? 'active' : ''}" data-preset-cat="${escapeHtml(cat)}">
+            + ${escapeHtml(cat)}
+        </button>
+    `).join('');
+
+    row.querySelectorAll('.preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const name = btn.dataset.presetCat;
+            addCategory(name);
+            categorySelect.value = name;
+            renderPresetCategories();
+            showToast(`Category "${name}" selected.`, 'success');
+        });
+    });
+}
+
+function updateHeaderAndGuideLabels() {
+    const navMap = {
+        en: { guide: 'Help', sell: 'Sell', order: 'Order List', compare: 'Compare', history: 'History', backup: 'Backup', big: 'Big Text', sound: 'Sound', compact: 'Compact', keys: 'Keys', reports: 'Reports', wa: 'Share on WhatsApp', s1: 'Pick a Category', s2: 'Type or Speak Item, Qty & Price', s3: 'Use - / + or Sell / WhatsApp', full: 'Full Guide', pack: 'Box / Pack Helper:' },
+        gu: { guide: 'મદદ', sell: 'વેચાણ', order: 'ઓર્ડર યાદી', compare: 'સરખામણી', history: 'ઇતિહાસ', backup: 'બેકઅપ', big: 'મોટા અક્ષર', sound: 'અવાજ', compact: 'નાનું ટેબલ', keys: 'શોર્ટકટ', reports: 'અહેવાલો', wa: 'WhatsApp પર મોકલો', s1: 'વર્ગ પસંદ કરો', s2: 'વસ્તુ બોલો કે લખો, જથ્થો અને ભાવ', s3: '- / + અથવા વેચાણ / WhatsApp વાપરો', full: 'સંપૂર્ણ માર્ગદર્શિકા', pack: 'બોક્સ / પેક કેલ્ક્યુલેટર:' },
+        hi: { guide: 'मदद', sell: 'बिक्री', order: 'ऑर्डर सूची', compare: 'तुलना', history: 'इतिहास', backup: 'बैकअप', big: 'बड़ा टेक्स्ट', sound: 'आवाज़', compact: 'कॉम्पैक्ट', keys: 'कुंजियाँ', reports: 'रिपोर्ट', wa: 'WhatsApp पर भेजें', s1: 'श्रेणी चुनें', s2: 'सामान बोलें या लिखें, मात्रा और दाम', s3: '- / + या बिक्री / WhatsApp का उपयोग करें', full: 'पूरा गाइड', pack: 'बॉक्स / पैक कैलकुलेटर:' }
+    };
+    const l = navMap[currentLanguage] || navMap.en;
+    document.getElementById('labelNavGuide').textContent = l.guide;
+    document.getElementById('labelNavSell').textContent = l.sell;
+    document.getElementById('labelNavOrder').textContent = l.order;
+    document.getElementById('labelNavCompare').textContent = l.compare;
+    document.getElementById('labelNavHistory').textContent = l.history;
+    document.getElementById('labelNavBackup').textContent = l.backup;
+    document.getElementById('labelNavBigText').textContent = l.big;
+    document.getElementById('labelNavSound').textContent = l.sound;
+    document.getElementById('labelNavCompact').textContent = l.compact;
+    document.getElementById('labelNavKeys').textContent = l.keys;
+    document.getElementById('labelNavReports').textContent = l.reports;
+    document.getElementById('btnWhatsappStock').textContent = l.wa;
+    document.getElementById('simpleStep1').textContent = l.s1;
+    document.getElementById('simpleStep2').textContent = l.s2;
+    document.getElementById('simpleStep3').textContent = l.s3;
+    document.getElementById('btnSeeGuide').textContent = l.full;
+    document.getElementById('packCalcTitle').textContent = l.pack;
+    applyUiMode(currentUiMode);
+}
+
+function updateLiveItemPreview() {
+    const el = document.getElementById('liveItemPreview');
+    if (!el) return;
+    const qty = parseFloat(document.getElementById('quantity').value);
+    const price = parseFloat(document.getElementById('price').value);
+    const unit = document.getElementById('unitSelect').value || 'pcs';
+    if (!isNaN(qty) && qty >= 0 && !isNaN(price) && price >= 0) {
+        el.innerHTML = `<i class="fas fa-check-circle"></i> ${qty} ${escapeHtml(unit)} × ${formatMoney(price)} = <strong>${formatMoney(qty * price)}</strong>`;
+        el.style.display = 'inline-flex';
+    } else {
+        el.style.display = 'none';
+    }
+}
+
+function startVoiceInput(targetInputId, buttonEl, onText) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+        showToast('Voice typing is supported in Chrome / Edge browsers.', 'warning');
+        return;
+    }
+    const langMap = { en: 'en-IN', gu: 'gu-IN', hi: 'hi-IN' };
+    try {
+        const recognition = new SpeechRec();
+        recognition.lang = langMap[currentLanguage] || 'en-IN';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        if (buttonEl) buttonEl.classList.add('listening');
+        showToast('Listening... Speak now.', 'info');
+
+        recognition.onresult = (event) => {
+            const spoken = (event.results[0][0].transcript || '').trim();
+            const input = document.getElementById(targetInputId);
+            if (input && spoken) {
+                input.value = spoken;
+                if (typeof onText === 'function') onText(spoken);
+                showToast(`Heard: "${spoken}"`, 'success');
+            }
+        };
+        recognition.onerror = () => {
+            showToast('Could not hear clearly. Please try again.', 'warning');
+        };
+        recognition.onend = () => {
+            if (buttonEl) buttonEl.classList.remove('listening');
+        };
+        recognition.start();
+    } catch (err) {
+        if (buttonEl) buttonEl.classList.remove('listening');
+        showToast('Microphone access unavailable.', 'warning');
+    }
+}
+
+function openGuideModal() {
+    const guides = {
+        en: {
+            title: 'How to Use This App (3 Easy Steps)',
+            steps: [
+                ['Pick or Tap a Category', 'Tap any ready-made category chip (like Kirana, Dairy, Electronics) or type your own category and click Add.'],
+                ['Add Your Product', 'Type or click the Microphone button to speak the product name, enter Quantity & Price (or use the Box Calculator), and click Add Stock.'],
+                ['Sell, Update & Share', 'Use - / + buttons to update stock, click Sell to make a quick bill, or click Share on WhatsApp / Print anytime!']
+            ]
+        },
+        gu: {
+            title: 'આ એપ કેવી રીતે વાપરવી (૩ સરળ પગલાં)',
+            steps: [
+                ['વર્ગ પસંદ કરો', 'તૈયાર વર્ગ બટન (જેમ કે કરિયાણું, ડેરી) દબાવો અથવા તમારો નવો વર્ગ ઉમેરો.'],
+                ['વસ્તુ ઉમેરો', 'માઇક બટન દબાવી બોલો અથવા વસ્તુનું નામ, જથ્થો અને કિંમત લખીને સ્ટોક ઉમેરો દબાવો.'],
+                ['વેચાણ અને WhatsApp', '- / + થી જથ્થો બદલો, વેચાણ બટનથી બિલ બનાવો અથવા ૧ ક્લિકમાં WhatsApp પર મોકલો.']
+            ]
+        },
+        hi: {
+            title: 'इस ऐप का उपयोग कैसे करें (3 आसान चरण)',
+            steps: [
+                ['श्रेणी चुनें', 'तैयार श्रेणी बटन (जैसे किराना, डेयरी, इलेक्ट्रॉनिक्स) दबाएं या अपनी नई श्रेणी जोड़ें।'],
+                ['सामान जोड़ें', 'माइक बटन दबाकर बोलें या उत्पाद का नाम, मात्रा और मूल्य लिखकर स्टॉक जोड़ें दबाएं।'],
+                ['बिक्री और WhatsApp', '- / + से स्टॉक बदलें, बिक्री बटन से बिल बनाएं या एक क्लिक में WhatsApp पर भेजें।']
+            ]
+        }
+    };
+    const g = guides[currentLanguage] || guides.en;
+    document.getElementById('guideModalTitle').textContent = g.title;
+    document.getElementById('guideCardsBody').innerHTML = g.steps.map((s, idx) => `
+        <div class="guide-step-card">
+            <span class="guide-step-num">${idx + 1}</span>
+            <strong>${escapeHtml(s[0])}</strong>
+            <p class="muted-text">${escapeHtml(s[1])}</p>
+        </div>
+    `).join('');
+    document.getElementById('guideModal').classList.add('active');
+}
+
+function shareOnWhatsApp(text) {
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const opened = window.open(url, '_blank', 'noopener');
+    if (!opened && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Message copied! Paste it into WhatsApp.', 'info');
+        }).catch(() => {});
+    }
+}
+
+function shareStockOnWhatsApp() {
+    const items = getExportItems();
+    if (items.length === 0) {
+        showToast(t('noItems'), 'warning');
+        return;
+    }
+    const shop = shopNameInput.value || 'Stock Management';
+    const fin = calculateFinancials(items);
+    const lines = [`*${shop} — Stock List (${new Date().toLocaleDateString()})*`, ''];
+    items.slice(0, 40).forEach((it, idx) => {
+        lines.push(`${idx + 1}. ${it.productName} — ${it.quantity} ${it.unit || 'pcs'} × ${formatMoney(it.price)} = ${formatMoney(it.quantity * it.price)}`);
+    });
+    if (items.length > 40) lines.push(`...and ${items.length - 40} more item(s).`);
+    lines.push('', `*Total Qty:* ${fin.totalUnits}`, `*Total Value:* ${formatMoney(fin.grandTotal)}`);
+    shareOnWhatsApp(lines.join('\n'));
+}
+
+function shareReorderOnWhatsApp() {
+    const items = getReorderItems();
+    if (items.length === 0) {
+        showToast('No items need reordering.', 'info');
+        return;
+    }
+    const shop = shopNameInput.value || 'Stock Management';
+    const lines = [`*${shop} — Order / Reorder List (${new Date().toLocaleDateString()})*`, ''];
+    items.forEach((it, idx) => {
+        lines.push(`${idx + 1}. ${it.productName} (${it.supplierGroup}) — Left: ${it.quantity}, Order: +${it.suggestedQty} ${it.unit || 'pcs'}`);
+    });
+    shareOnWhatsApp(lines.join('\n'));
+}
+
+function shareSaleOnWhatsApp() {
+    if (saleCart.length === 0) return;
+    const shop = shopNameInput.value || 'Stock Management';
+    const subtotal = saleCart.reduce((sum, c) => sum + c.qty * c.price, 0);
+    const disc = subtotal * ((Number(discountRate) || 0) / 100);
+    const tax = Math.max(0, subtotal - disc) * ((Number(taxRate) || 0) / 100);
+    const grand = Math.max(0, subtotal - disc) + tax;
+    const lines = [`*${shop} — Bill / Receipt (${new Date().toLocaleDateString()})*`, ''];
+    saleCart.forEach((c, idx) => {
+        lines.push(`${idx + 1}. ${c.productName} (${c.qty} ${c.unit}) = ${formatMoney(c.qty * c.price)}`);
+    });
+    lines.push('', `*Total Bill:* ${formatMoney(grand)}`);
+    shareOnWhatsApp(lines.join('\n'));
 }
 
 // Handle window resize

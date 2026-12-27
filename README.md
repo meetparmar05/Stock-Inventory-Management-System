@@ -6,6 +6,11 @@ A modern, offline-ready **Stock & Inventory Management System** built with pure 
 
 **Live Site:** https://meetparmar05.github.io/Stock-Inventory-Management-System/
 
+## Versions & Rollback
+
+- **Latest (`v2.0.0` on `main`):** Adds Simple View / Pro View switch, labeled navigation buttons, Voice Input (`EN/GU/HI`), 1-tap category presets, 1-click WhatsApp sharing, Big Text mode, Live Qty×Price preview, Pack-to-Piece calculator, 3-step visual guide, and sound chimes.
+- **Previous (`v1.1.0` on branch `v1-stable` & tag `v1.1.0`):** Preserved permanently so you can download or roll back anytime.
+
 ## Key Features
 
 - **Dashboard & Analytics:** Live KPI cards (Total Products, Total Quantity, Total Stock Value, Low/Out-of-Stock Alerts, Categories) and collapsible category value breakdown bars.
