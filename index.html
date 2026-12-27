@@ -331,6 +331,10 @@
                             <input type="checkbox" id="exportFilteredOnly">
                             <span id="labelExportFiltered">Export filtered only</span>
                         </label>
+                        <button type="button" id="loadDemoToolbarBtn" class="btn btn-sm btn-outline"
+                            title="Add sample demo products to test features">
+                            <i class="fas fa-wand-magic-sparkles"></i> <span>Demo Data</span>
+                        </button>
                         <button type="button" id="clearStockBtn" class="btn btn-sm btn-outline-danger"
                             title="Clear all current items">
                             <i class="fas fa-trash"></i> <span id="btnClearList">Clear List</span>
@@ -403,7 +407,7 @@
                                         class="fas fa-sort sort-icon"></i></th>
                                 <th class="sortable" data-sort="total" id="thTotal">Total <i
                                         class="fas fa-sort sort-icon"></i></th>
-                                <th id="thActions" style="width: 110px;">Actions</th>
+                                <th id="thActions" style="width: 145px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="stockTable"></tbody>

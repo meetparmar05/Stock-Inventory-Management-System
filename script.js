@@ -448,9 +448,19 @@ document.addEventListener('DOMContentLoaded', function () {
     applyTableDensity(isCompactTable);
     changeLanguage();
 
-    // Register Service Worker if served over HTTP/HTTPS
+    // Register Service Worker if served over HTTP/HTTPS (auto-refresh once when an updated SW activates)
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let reloadedForSw = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (hadController && !reloadedForSw) {
+                reloadedForSw = true;
+                window.location.reload();
+            }
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+            reg.update().catch(() => {});
+        }).catch(() => {});
     }
 });
 
@@ -749,8 +759,9 @@ document.getElementById('resetFiltersBtn').addEventListener('click', () => {
     renderStockItems();
 });
 
-// Load Sample Demo Data button
+// Load Sample Demo Data buttons (empty state + Stock List toolbar)
 document.getElementById('loadDemoDataBtn').addEventListener('click', loadDemoData);
+document.getElementById('loadDemoToolbarBtn').addEventListener('click', loadDemoData);
 
 // Shortcuts Modal events
 document.getElementById('shortcutsBtn').addEventListener('click', () => {
@@ -1554,9 +1565,9 @@ function renderStockItems() {
         }
 
         const metaPills = [];
-        if (item.sku) metaPills.push(`<span class="meta-pill clickable-pill" onclick="applyTableQuickFilter('${escapeHtml(item.sku)}')" title="Filter by SKU"><i class="fas fa-barcode"></i> ${escapeHtml(item.sku)}</span>`);
-        if (item.location) metaPills.push(`<span class="meta-pill clickable-pill" onclick="applyTableQuickFilter('${escapeHtml(item.location)}')" title="Filter by Location"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(item.location)}</span>`);
-        if (item.supplier) metaPills.push(`<span class="meta-pill clickable-pill" onclick="applyTableQuickFilter('${escapeHtml(item.supplier)}')" title="Filter by Supplier"><i class="fas fa-truck"></i> ${escapeHtml(item.supplier)}</span>`);
+        if (item.sku) metaPills.push(`<span class="meta-pill clickable-pill" data-filter="${escapeHtml(item.sku)}" onclick="applyTableQuickFilter(this.dataset.filter)" title="Filter by SKU"><i class="fas fa-barcode"></i> ${escapeHtml(item.sku)}</span>`);
+        if (item.location) metaPills.push(`<span class="meta-pill clickable-pill" data-filter="${escapeHtml(item.location)}" onclick="applyTableQuickFilter(this.dataset.filter)" title="Filter by Location"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(item.location)}</span>`);
+        if (item.supplier) metaPills.push(`<span class="meta-pill clickable-pill" data-filter="${escapeHtml(item.supplier)}" onclick="applyTableQuickFilter(this.dataset.filter)" title="Filter by Supplier"><i class="fas fa-truck"></i> ${escapeHtml(item.supplier)}</span>`);
         if (item.expiryDate) metaPills.push(`<span class="meta-pill"><i class="fas fa-calendar"></i> ${escapeHtml(item.expiryDate)}</span>`);
         if (item.notes) metaPills.push(`<span class="meta-pill"><i class="fas fa-sticky-note"></i> ${escapeHtml(item.notes)}</span>`);
 
@@ -3000,7 +3011,7 @@ function loadDemoData() {
         { category: 'Stationery', productName: 'A4 Copier Paper Ream', quantity: 0, price: 320, costPrice: 250, unit: 'pack', sku: 'ST-301', minStock: 5, location: 'Rack D-3', supplier: 'PaperMart' }
     ];
 
-    demoItems.forEach(d => addStockItem(d.category, d.productName, d.quantity, d.price, d));
+    demoItems.forEach(d => addStockItem(d.category, d.productName, d.quantity, d.price, { ...d, merge: true }));
     showToast('Sample demo inventory loaded.', 'success', () => restoreStockSnapshot(snapshot, 'Load Demo Data'));
 }
 
