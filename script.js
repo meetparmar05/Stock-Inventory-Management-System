@@ -117,6 +117,8 @@ const translations = {
         inStock: "In Stock",
         lowStock: "Low Stock",
         outOfStock: "Out of Stock",
+        expiringSoon: "Expiring Soon",
+        expired: "Expired",
         newCategory: "Add New Category",
         savedReports: "Saved Reports",
         reportName: "Report Name",
@@ -185,6 +187,8 @@ const translations = {
         inStock: "સ્ટોકમાં છે",
         lowStock: "ઓછો સ્ટોક",
         outOfStock: "સ્ટોક સમાપ્ત",
+        expiringSoon: "ટૂંક સમયમાં સમાપ્ત",
+        expired: "સમાપ્ત થયેલ",
         newCategory: "નવો વર્ગ ઉમેરો",
         savedReports: "સાચવેલા અહેવાલો",
         reportName: "અહેવાલ નામ",
@@ -253,6 +257,8 @@ const translations = {
         inStock: "स्टॉक में है",
         lowStock: "कम स्टॉक",
         outOfStock: "स्टॉक समाप्त",
+        expiringSoon: "जल्द समाप्त होने वाला",
+        expired: "समय सीमा समाप्त",
         newCategory: "नई श्रेणी जोड़ें",
         savedReports: "सहेजी गई रिपोर्ट",
         reportName: "रिपोर्ट का नाम",
@@ -1109,6 +1115,8 @@ function changeLanguage() {
     filterStatus.options[1].textContent = t('inStock');
     filterStatus.options[2].textContent = t('lowStock');
     filterStatus.options[3].textContent = t('outOfStock');
+    if (filterStatus.options[4]) filterStatus.options[4].textContent = t('expiringSoon');
+    if (filterStatus.options[5]) filterStatus.options[5].textContent = t('expired');
 
     // Update table headers while keeping sort icons
     document.getElementById("stockListTitle").textContent = t('stockList');
@@ -1991,7 +1999,31 @@ function printReport() {
     document.getElementById("printDate").textContent = "Generated on: " + formattedDate;
     document.getElementById("printFooterDate").textContent = formattedDate;
 
+    // If "Export filtered only" is unchecked while filters are active, temporarily show all items for print
+    const needsUnfilteredPrint = !(exportFilteredOnly && exportFilteredOnly.checked) &&
+        Boolean(tableSearchInput.value.trim() || filterCategory.value || filterStatus.value !== 'all');
+
+    let savedFilterState = null;
+    if (needsUnfilteredPrint) {
+        savedFilterState = {
+            search: tableSearchInput.value,
+            cat: filterCategory.value,
+            status: filterStatus.value
+        };
+        tableSearchInput.value = '';
+        filterCategory.value = '';
+        filterStatus.value = 'all';
+        renderStockItems();
+    }
+
     window.print();
+
+    if (savedFilterState) {
+        tableSearchInput.value = savedFilterState.search;
+        filterCategory.value = savedFilterState.cat;
+        filterStatus.value = savedFilterState.status;
+        renderStockItems();
+    }
 }
 
 function exportToExcel() {
@@ -2361,6 +2393,8 @@ function exportJsonBackup() {
         currency: currentCurrency,
         taxRate,
         discountRate,
+        accentColor: currentAccent,
+        tableDensity: isCompactTable ? 'compact' : 'comfortable',
         categories,
         stockItems,
         reports,
@@ -2414,6 +2448,8 @@ function importJsonBackup(file) {
                     discountRate = Number(parsed.discountRate) || 0;
                     discountRateInput.value = discountRate;
                 }
+                if (parsed.accentColor) applyAccentColor(parsed.accentColor);
+                if (parsed.tableDensity) applyTableDensity(parsed.tableDensity === 'compact');
                 isViewingReport = false;
                 currentReportId = null;
             } else {
@@ -2494,7 +2530,7 @@ function openBarcodeModal() {
             (decodedText) => {
                 applyScannedBarcode(decodedText);
             },
-            () => {}
+            () => { }
         ).then(() => {
             isScannerRunning = true;
             statusEl.textContent = 'Point camera at a barcode or QR code.';
@@ -2531,6 +2567,8 @@ function applyScannedBarcode(code) {
         document.getElementById('productName').value = existing.productName;
         document.getElementById('unitSelect').value = existing.unit || 'pcs';
         document.getElementById('price').value = existing.price;
+        document.getElementById('costPrice').value = (existing.costPrice !== null && existing.costPrice !== undefined) ? existing.costPrice : '';
+        document.getElementById('productLocation').value = existing.location || '';
         document.getElementById('supplierName').value = existing.supplier || '';
         showToast(`Matched existing SKU "${code}": ${existing.productName}`, 'info');
     } else {

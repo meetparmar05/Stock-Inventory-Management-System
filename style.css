@@ -565,7 +565,7 @@ body {
     border-color: rgba(239, 68, 68, 0.45);
 }
 
-.kpi-info {
+.kpi-card > .kpi-info {
     display: flex;
     flex-direction: column;
     min-width: 0;
