@@ -735,6 +735,13 @@ function filterReports(searchTerm) {
 
 // Stock Table Search, Filter & Sort
 tableSearchInput.addEventListener('input', renderStockItems);
+tableSearchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tableSearchInput.value) {
+        e.stopPropagation();
+        tableSearchInput.value = '';
+        renderStockItems();
+    }
+});
 filterCategory.addEventListener('change', renderStockItems);
 filterStatus.addEventListener('change', renderStockItems);
 
@@ -1650,14 +1657,14 @@ function renderStockItems() {
 
         let statusBadge = '';
         if (out) {
-            statusBadge = `<span class="status-badge out"><i class="fas fa-circle-xmark"></i> ${escapeHtml(t('outOfStock'))}</span>`;
+            statusBadge = `<span class="status-badge out clickable-pill" onclick="applyStatusQuickFilter('out')" title="Filter Out of Stock"><i class="fas fa-circle-xmark"></i> ${escapeHtml(t('outOfStock'))}</span>`;
         } else if (low) {
-            statusBadge = `<span class="status-badge low"><i class="fas fa-triangle-exclamation"></i> ${escapeHtml(t('lowStock'))}</span>`;
+            statusBadge = `<span class="status-badge low clickable-pill" onclick="applyStatusQuickFilter('low')" title="Filter Low Stock"><i class="fas fa-triangle-exclamation"></i> ${escapeHtml(t('lowStock'))}</span>`;
         }
         if (expired) {
-            statusBadge += `<span class="status-badge expired"><i class="fas fa-calendar-xmark"></i> Expired</span>`;
+            statusBadge += `<span class="status-badge expired clickable-pill" onclick="applyStatusQuickFilter('expired')" title="Filter Expired"><i class="fas fa-calendar-xmark"></i> ${escapeHtml(t('expired'))}</span>`;
         } else if (expiringSoon) {
-            statusBadge += `<span class="status-badge low"><i class="fas fa-hourglass-half"></i> Expiring Soon</span>`;
+            statusBadge += `<span class="status-badge low clickable-pill" onclick="applyStatusQuickFilter('expiring')" title="Filter Expiring Soon"><i class="fas fa-hourglass-half"></i> ${escapeHtml(t('expiringSoon'))}</span>`;
         }
 
         if (item.costPrice !== null && item.costPrice !== undefined && item.costPrice !== '') {
@@ -1862,6 +1869,11 @@ function updateStockItem() {
 
 function applyTableQuickFilter(text) {
     tableSearchInput.value = tableSearchInput.value === text ? '' : text;
+    renderStockItems();
+}
+
+function applyStatusQuickFilter(status) {
+    filterStatus.value = filterStatus.value === status ? 'all' : status;
     renderStockItems();
 }
 
