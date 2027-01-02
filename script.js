@@ -1030,7 +1030,20 @@ document.getElementById('closeQuickSaleFooterBtn').addEventListener('click', () 
     document.getElementById('quickSaleModal').classList.remove('active');
 });
 document.getElementById('addToSaleCartBtn').addEventListener('click', addToSaleCart);
+document.getElementById('saleQtyInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        addToSaleCart();
+    }
+});
 document.getElementById('completeSaleBtn').addEventListener('click', completeQuickSale);
+
+const kpiCategoriesCard = document.getElementById('kpiCategoriesCard');
+if (kpiCategoriesCard) {
+    kpiCategoriesCard.style.cursor = 'pointer';
+    kpiCategoriesCard.title = 'Click to manage categories';
+    kpiCategoriesCard.addEventListener('click', openManageCategoriesModal);
+}
 document.getElementById('printSaleReceiptBtn').addEventListener('click', printSaleReceipt);
 
 // Compare Reports modal listeners
